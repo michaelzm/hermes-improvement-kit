@@ -1,0 +1,15 @@
+[Unit]
+Description=Claude Code relay for Signal (/claudean ... /claudeaus)
+After=network-online.target
+
+[Service]
+WorkingDirectory=%h/claude-relay
+EnvironmentFile=%h/claude-relay/relay.env
+EnvironmentFile=-%h/claude-relay/secrets.env
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/python3 -u %h/claude-relay/relay.py
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target

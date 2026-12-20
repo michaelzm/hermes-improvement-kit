@@ -1,0 +1,35 @@
+# signal-cli HTTP daemon for Hermes' Signal adapter (account in .env) + voice proxy in front of it.
+# Hermes: SIGNAL_HTTP_URL=http://host.docker.internal:8097 (the proxy). Other host services (mail, approvals,
+# claude-relay) talk to signal-cli directly on :8096. No auth on either port: bind them to local addresses only.
+name: signal
+services:
+  signal-cli:
+    image: signal-cli:0.14.11
+    container_name: signal-cli
+    restart: unless-stopped
+    command: ["-a", "${SIGNAL_ACCOUNT}", "daemon", "--http", "0.0.0.0:8080", "--receive-mode", "on-start", "--ignore-stories"]
+    ports:
+      - "127.0.0.1:8096:8080"
+      - "172.17.0.1:8096:8080"
+    volumes:
+      - ./data:/data
+      # Hermes passes attachment paths from its own container (/opt/data/...): voice replies, files
+      - ${HOME}/.hermes/cache:/opt/data/cache:ro
+      - ${HOME}/.hermes/workspace:/opt/data/workspace:ro
+      - ./outbox:/outbox:ro
+    mem_limit: 512m
+  voiceproxy:
+    # Hermes -> here -> signal-cli: converts Hermes' Ogg/Opus voice replies to AAC voice notes (iOS Signal can't play Ogg)
+    build: ./voiceproxy
+    image: signal-voiceproxy:latest
+    container_name: signal-voiceproxy
+    restart: unless-stopped
+    depends_on: [signal-cli]
+    ports:
+      - "127.0.0.1:8097:8080"
+      - "172.17.0.1:8097:8080"
+    volumes:
+      - ./outbox:/outbox
+      - ${HOME}/.hermes/cache:/opt/data/cache:ro
+      - ${HOME}/.hermes/workspace:/opt/data/workspace:ro
+    mem_limit: 256m

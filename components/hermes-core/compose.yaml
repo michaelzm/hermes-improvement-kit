@@ -1,0 +1,31 @@
+# Hermes Agent (Nous Research) in Docker. Data, memory, skills, cron, plugins: ~/.hermes (mounted at /opt/data).
+# The container is the agent's workspace: it can install things inside it, but sees nothing of the host
+# besides ~/.hermes. Model: the local Qwen4 server on the host (components/inference-ninfer, port 8000).
+#   docker compose up -d        docker compose logs -f        docker compose exec -u hermes hermes hermes <cmd>
+# Do NOT add `init: true` (s6-overlay must be PID 1) and do NOT use `user:` (the image drops to HERMES_UID itself).
+services:
+  hermes:
+    image: nousresearch/hermes-agent:stable
+    container_name: hermes
+    command: gateway run
+    restart: unless-stopped
+    environment:
+      HERMES_UID: "1000"          # your host user's uid/gid, so files in ~/.hermes stay yours
+      HERMES_GID: "1000"
+      TZ: Europe/Berlin           # <TIMEZONE>
+    volumes:
+      - ${HOME}/.hermes:/opt/data
+      # at every start: (re)hooks ~/.hermes/hindsight/qwen_pick.py into the Hindsight plugin (Qwen4 rewrite + pick).
+      # The script comes from components/memory-hindsight/qwen-pick-hook.sh; drop this line if you skip that component.
+      - ./qwen-pick-hook.sh:/etc/cont-init.d/60-qwen-pick:ro
+    # default bridge like the other local services; they publish on 127.0.0.1 and the docker0 gateway 172.17.0.1
+    network_mode: bridge
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+      # Hindsight is local-only: make its cloud endpoints unreachable from Hermes (the plugin defaults to cloud mode)
+      - "api.hindsight.vectorize.io:127.0.0.1"
+      - "api.hindsight.ai:127.0.0.1"
+      - "ui.hindsight.vectorize.io:127.0.0.1"
+    mem_limit: 4g
+    shm_size: 1g          # Chromium inside the container
+    # no ports: Signal is reached through signal-cli on the host; the API server (8642) and dashboard stay off

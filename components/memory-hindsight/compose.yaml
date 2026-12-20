@@ -1,0 +1,71 @@
+# Hindsight (MIT, hindsight.ai) as Hermes' long-term memory, LOCAL ONLY.
+# - LLM: the local Qwen4 (ninfer-all, :8000), thinking off, one request at a time, schema-enforced JSON.
+# - Embeddings: the harrier-oss-v1-0.6b server from components/embeddings (:8091), multilingual (de/en).
+# - Reranker: none (provider rrf). The Hermes plugin lets Qwen4 pick from the top 50 instead
+#   (~/.hermes/hindsight/qwen_pick.py); the bank also has enable_reranking=false (bank-config.sh).
+# - No cloud: no vendor API key, Hugging Face offline, ports bound to this machine only.
+# API :8893 on 127.0.0.1 and on the docker0 gateway (for the Hermes container); web UI :9999 on this machine only
+# (from another computer: ssh -L 9999:127.0.0.1:9999 <HOST>, then http://localhost:9999).
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    container_name: hindsight-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: hindsight
+      POSTGRES_DB: hindsight
+      POSTGRES_PASSWORD: ${PG_PASSWORD}
+    volumes:
+      - hindsight-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hindsight -d hindsight"]
+      interval: 5s
+      retries: 20
+    mem_limit: 768m
+    shm_size: 256m
+
+  hindsight:
+    image: ghcr.io/vectorize-io/hindsight:latest
+    container_name: hindsight
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:8893:8888"
+      - "172.17.0.1:8893:8888"
+      - "127.0.0.1:9999:9999"   # web UI (login with HINDSIGHT_UI_ACCESS_KEY); "9999:9999" opens it to the LAN
+    environment:
+      TZ: Europe/Berlin                  # <TIMEZONE>
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+      HINDSIGHT_API_DATABASE_URL: postgresql://hindsight:${PG_PASSWORD}@db:5432/hindsight
+      # auth: every API call needs this key (Hermes plugin + web UI use it)
+      HINDSIGHT_API_TENANT_EXTENSION: hindsight_api.extensions.builtin.tenant:ApiKeyTenantExtension
+      HINDSIGHT_API_TENANT_API_KEY: ${HINDSIGHT_API_KEY}
+      HINDSIGHT_CP_DATAPLANE_API_KEY: ${HINDSIGHT_API_KEY}
+      HINDSIGHT_CP_ACCESS_KEY: ${HINDSIGHT_UI_ACCESS_KEY}
+      # LLM: local Qwen4
+      HINDSIGHT_API_LLM_PROVIDER: openai
+      HINDSIGHT_API_LLM_BASE_URL: http://host.docker.internal:8000/v1
+      HINDSIGHT_API_LLM_MODEL: qwen4
+      HINDSIGHT_API_LLM_API_KEY: local
+      HINDSIGHT_API_LLM_MAX_CONCURRENT: "1"
+      HINDSIGHT_API_LLM_EXTRA_BODY: '{"chat_template_kwargs": {"enable_thinking": false}}'
+      HINDSIGHT_API_LLM_OPENAI_COMPATIBLE_ENFORCE_SCHEMA: "true"
+      HINDSIGHT_API_RETAIN_MAX_COMPLETION_TOKENS: "16000"
+      # embeddings: harrier-oss-v1-0.6b (shared with ~/recall)
+      HINDSIGHT_API_EMBEDDINGS_PROVIDER: openai
+      HINDSIGHT_API_EMBEDDINGS_OPENAI_BASE_URL: http://host.docker.internal:8091/v1
+      HINDSIGHT_API_EMBEDDINGS_OPENAI_MODEL: harrier-oss-v1-0.6b   # components/embeddings (--alias of the llama.cpp server)
+      HINDSIGHT_API_EMBEDDINGS_OPENAI_API_KEY: local
+      HINDSIGHT_API_EMBEDDINGS_QUERY_PREFIX: "Instruct: Given a question or message, retrieve the stored memories that are relevant to it\nQuery: "
+      # reranker off: Qwen4 picks in the Hermes plugin (was the bundled hs-rerank-1 on the CPU, 6-9 s per recall)
+      HINDSIGHT_API_RERANKER_PROVIDER: rrf
+    mem_limit: 2560m
+    cpus: 4
+
+volumes:
+  hindsight-pg:

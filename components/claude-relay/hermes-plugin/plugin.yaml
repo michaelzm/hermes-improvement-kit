@@ -1,0 +1,5 @@
+name: claude_relay
+kind: standalone
+version: 0.1.0
+description: Keeps the agent out of the owner's Claude Code sessions on Signal (/claudean ... /claudeaus); the relay itself runs on the host (~/claude-relay)
+author: local

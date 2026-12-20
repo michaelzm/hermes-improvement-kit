@@ -1,0 +1,21 @@
+{
+  "mode": "local_external",
+  "api_url": "http://host.docker.internal:8893",
+  "api_key": "<HINDSIGHT_API_KEY from ~/hindsight/.env>",
+  "timeout": 60,
+  "bank_id": "hermes",
+  "recall_budget": "mid",
+  "recall_max_tokens": 1500,
+  "recall_sync": true,
+  "recall_types": "observation",
+  "recall_min_scores": {"semantic": 0.4},
+  "recall_indicator": true,
+  "retain_indicator": false,
+  "auto_recall": true,
+  "auto_retain": true,
+  "retain_async": true,
+  "mirror_builtin_memory": true,
+  "retain_context": "Signal conversation between <OWNER_NAME> and their personal assistant <ASSISTANT_NAME>",
+  "page_tools": false,
+  "page_create_tool": false
+}

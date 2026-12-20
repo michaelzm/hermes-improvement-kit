@@ -1,0 +1,17 @@
+# Never commit secrets or runtime data. Every component ships *.env.example files instead.
+*.env
+!*.env.example
+.env
+secrets.env
+*.key
+*.pem
+rclone.conf
+config.json
+!**/config.example.json
+data/
+models/
+*.db
+*.sqlite*
+__pycache__/
+*.pyc
+*.log

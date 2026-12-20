@@ -1,0 +1,5 @@
+name: paperless
+kind: standalone
+version: 0.1.0
+description: Read-only access to the Paperless archive - search, read a document's (corrected) text, fetch it as a PDF to send
+author: local

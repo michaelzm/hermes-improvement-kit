@@ -1,0 +1,7 @@
+name: vault_chat
+kind: standalone
+version: 0.1.0
+description: Deterministic chat commands (+ vault section in /help) for the browser vault (/vault_add, /vault_list, /vault_remove); the model never sees the arguments
+author: local
+provides_hooks:
+  - pre_gateway_dispatch

@@ -1,0 +1,8 @@
+[Unit]
+Description=Route Thread (Matter) networks via the Apple border router with its ULA source address
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/thread-route-fix.sh

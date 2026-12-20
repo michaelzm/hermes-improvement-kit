@@ -1,0 +1,16 @@
+# The assistant's own mailbox for Hermes. Mailbox credentials (mailbox.env) and all tokens (.env) stay on the host;
+# Hermes reaches the API with MAIL_TOKEN, but every send needs the owner's 👍 on a Signal card (Freigabe service).
+# Ports: this machine (127.0.0.1) and the docker0 gateway (172.17.0.1) for the Hermes container. Never the LAN.
+services:
+  mail:
+    build: ./service
+    image: mail:latest
+    container_name: mail
+    restart: unless-stopped
+    env_file: [mailbox.env, .env]
+    ports:
+      - "127.0.0.1:8093:8093"
+      - "172.17.0.1:8093:8093"
+    volumes:
+      - ./data:/data
+    mem_limit: 256m

@@ -1,0 +1,18 @@
+# Optional and INACTIVE on the reference machine (replaced by components/memory-hindsight on 2026-12-13).
+# Add this service to $HOME/embeddings/compose.yaml if you want the simple SQLite recall store instead of Hindsight.
+  recall:
+    build: ./optional-recall-service
+    image: recall:latest
+    container_name: recall
+    restart: unless-stopped
+    depends_on: [embed]
+    env_file: .env                      # RECALL_TOKEN, see .env.example
+    environment:
+      EMBED_URL: http://embed:8080/v1/embeddings
+      EMBED_MODEL: harrier-oss-v1-0.6b
+    ports:
+      - "127.0.0.1:8092:8092"
+      - "172.17.0.1:8092:8092"
+    volumes:
+      - ./data:/data
+    mem_limit: 1g

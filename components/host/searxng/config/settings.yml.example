@@ -1,0 +1,22 @@
+# SearXNG: private search backend for Hermes. Docs: https://docs.searxng.org/admin/settings/
+# Copy to config/settings.yml and set a secret:  sed -i "s/CHANGE_ME/$(openssl rand -hex 32)/" config/settings.yml
+use_default_settings: true
+general:
+  instance_name: "private search"
+  enable_metrics: false
+server:
+  secret_key: "CHANGE_ME"
+  limiter: false          # private instance, only reachable from this machine/its containers; the limiter blocks agent bursts
+  public_instance: false
+  image_proxy: false
+search:
+  safe_search: 0
+  autocomplete: ""
+  formats:
+    - html
+    - json                # Hermes queries /search?format=json (disabled by default: 403 without this)
+ui:
+  query_in_title: false
+outgoing:
+  request_timeout: 4.0
+  max_request_timeout: 10.0

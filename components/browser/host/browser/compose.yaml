@@ -1,0 +1,48 @@
+# Shared browser for Hermes: a real (non-headless) Chromium with a persistent profile.
+# - You use it through the web viewer at https://localhost:3001 via SSH tunnel (ssh -L 3001:localhost:3001 <HOST>),
+#   login from .env, e.g. to pass human checks and log in. Hermes drives the same browser over CDP (http://172.17.0.1:9223).
+# - Chromium only serves CDP on its own localhost, so the `cdp` sidecar (sharing its network) forwards it;
+#   the CDP port is bound to the docker0 gateway only, never to the LAN: CDP = full control of the browser.
+services:
+  chromium:
+    image: lscr.io/linuxserver/chromium:latest
+    container_name: browser
+    hostname: hermes-browser      # fixed, so Chromium's profile lock stays valid across container recreation
+    restart: unless-stopped
+    security_opt:
+      - seccomp:unconfined
+    env_file: .env
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      TZ: Europe/Berlin
+      LC_ALL: de_DE.UTF-8
+      CUSTOM_USER: ${BROWSER_USER}
+      PASSWORD: ${BROWSER_PASSWORD}
+      TITLE: hermes browser
+      CHROME_CLI: >-
+        --user-data-dir=/config/hermes-profile --remote-debugging-port=9222 --remote-allow-origins=*
+        --lang=de-DE --disable-features=Translate https://www.rewe.de/
+    volumes:
+      - ./config:/config
+      # Browser-enforced guard (Hermes cannot change it over CDP): no checkout / payment pages in this browser,
+      # unless the Freigabe service unlocks checkout for one approved order (components/approvals-freigabe).
+      - ./policies:/etc/chromium/policies/managed:ro
+      - ./init:/custom-cont-init.d:ro
+    ports:
+      - "127.0.0.1:3001:3001"       # HTTPS web viewer, localhost only (SSH tunnel / VPN)
+      - "172.17.0.1:9223:9223"      # CDP for the Hermes container only
+    shm_size: 1gb
+    mem_limit: 2g
+
+  cdp:
+    image: alpine/socat:latest
+    container_name: browser-cdp
+    restart: unless-stopped
+    network_mode: service:chromium
+    depends_on:
+      chromium:
+        condition: service_started
+        restart: true   # shares chromium's network namespace: must restart with it
+    command: tcp-listen:9223,fork,reuseaddr tcp-connect:127.0.0.1:9222
+    mem_limit: 64m

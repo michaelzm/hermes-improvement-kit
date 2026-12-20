@@ -1,0 +1,24 @@
+#!/bin/bash
+# Switch the Qwen4 server back from ninfer-all to HyperQwen (its vision preset in $HOME/HyperQwen/qwen4/.env, unchanged).
+# HyperQwen needs ~4-5 minutes to start; Hermes, Hindsight, Paperless and archivki have no model meanwhile.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")"
+running() { docker ps --format '{{.Names}}' | grep -qx "$1"; }
+if running qwen4-qwen4-1; then echo "HyperQwen is already the active server"; exit 0; fi
+echo "stopping ninfer-all..."
+docker compose stop
+cd "$HOME/HyperQwen/qwen4"
+start=$(date +%s)
+docker compose start 2>/dev/null || docker compose up -d     # start the existing qwen4 + ngram-lock containers
+echo "waiting for HyperQwen (4-5 min)..."
+until [ "$(curl -s -m 60 -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/v1/chat/completions -H 'Content-Type: application/json' \
+      -d '{"model":"qwen4","max_tokens":1,"messages":[{"role":"user","content":"ok"}],"chat_template_kwargs":{"enable_thinking":false}}')" = 200 ]; do
+  running qwen4-qwen4-1 || { echo "HyperQwen stopped during startup: docker logs qwen4-qwen4-1" >&2; exit 1; }
+  [ $(( $(date +%s) - start )) -lt 1200 ] || { echo "HyperQwen not ready after 20 min: docker logs qwen4-qwen4-1" >&2; exit 1; }
+  sleep 5
+done
+echo "HyperQwen ready after $(( $(date +%s) - start ))s"
+ctx=$(sed -n 's/^MML=//p' .env)
+docker exec -u hermes hermes hermes config set model.context_length "$ctx" >/dev/null
+docker restart hermes >/dev/null
+echo "Hermes context -> $ctx, Hermes restarted"

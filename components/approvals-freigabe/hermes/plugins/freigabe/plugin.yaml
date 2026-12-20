@@ -1,0 +1,5 @@
+name: freigabe
+kind: standalone
+version: 0.1.0
+description: Elevated permissions via chat - <ASSISTANT_NAME> asks, <OWNER_NAME> approves with 👍 on Signal, the host-side Freigabe service (~/freigabe) carries it out
+author: local

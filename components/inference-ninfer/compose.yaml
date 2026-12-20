@@ -1,0 +1,107 @@
+# Qwen4-35B-A3B on ninfer-all (github.com/iamwavecut/ninfer-all) for Hermes and everything around it.
+# Install to $HOME/ninfer-all/ (with models/ next to it, filled by download.sh). Start/switch with ./use-ninfer,
+# never with "docker compose up" while another Qwen4 server (e.g. HyperQwen) holds the GPU: each needs the whole card.
+#
+# API: http://127.0.0.1:8000/v1 and 172.17.0.1:8000 (the docker0 gateway = host.docker.internal for Hermes, Hindsight,
+# Paperless, archivki), model "qwen4". Not published to the LAN.
+#   --temperature 0.7 --top-p 0.8 --top-k 20   default sampling for requests that send none (Hermes sends none).
+#                                              Higher defaults (temp 1.0) produced garbled German words.
+#   --presence-penalty 0                       Qwen's non-thinking default (1.5) hurts copying OCR text verbatim
+#   --banned-script CJK                        stops stray Chinese tokens in German answers (needs --structured-output)
+#   --structured-output                        JSON schemas (Hindsight fact extraction) and strict tool arguments
+#   --vision-max-merged 1024                   images up to ~1 MP (1 merged token per 32x32 px); bigger images OOM'd
+#                                              the vision tower on the previous server
+#   --chat-template chat_template.jinja        the model's own template with preserve_thinking defaulting to false
+#                                              (made by extract_chat_template.py; the stored template defaults to true)
+# RAM (31 GB host): --host-cache-mib 2048 (prompt cache, default 8 GiB), media caches 256+512 MiB (default 1+2 GiB):
+# with the defaults the container took 26 GiB and the host swapped. Fixed cost: 5.8 GiB pinned sparse-attention KV
+# (2 requests x 262k; --kv-capacity does not shrink it). Container ~9.6 GiB + locked n-gram table 10.7 GiB.
+# Model UD-IQ4_XS (20.15 GiB) + 4-bit IQ4_NL n-gram table (10.73 GiB), read through the page cache
+# (--ngram-residency disk) and pinned there by the ngram-lock service below; see download.sh.
+# Flags must be written "--flag value": "--flag=value" is rejected as an unknown argument (restart loop).
+services:
+  ninfer:
+    # ghcr.io/iamwavecut/ninfer-all:cuda13.4 at revision 18873a8e0079 (the tested build), pinned by digest
+    image: ghcr.io/iamwavecut/ninfer-all@sha256:045eff0bc5fc3e29ec062a386033ae6c902768dc8d222e111c17f28e45667d14
+    container_name: ninfer-qwen4
+    command:
+      - serve
+      - /models/Qwen4-35B-A3B-UD-IQ4_XS-ninfer-v3.ninfer
+      - --host
+      - "0.0.0.0"
+      - --port
+      - "8000"
+      - --model-id
+      - "qwen4"
+      - --no-webui
+      - --chat-template
+      - "/config/chat_template.jinja"
+      - --ngram-table
+      - "/models/Qwen4-35B-A3B-ngram-table-IQ4_NL-ninfer-v3.ninfer"
+      - --ngram-residency
+      - "disk"
+      - --max-concurrency
+      - "2"
+      - --max-context
+      - "262144"
+      - --host-cache-mib
+      - "2048"
+      - --media-cache-mib
+      - "256"
+      - --media-live-mib
+      - "512"
+      - --kv-dtype
+      - "int8"
+      - --vision
+      - --vision-residency
+      - "overlay"
+      - --vision-max-merged
+      - "1024"
+      - --structured-output
+      - --banned-script
+      - "CJK"
+      - --temperature
+      - "0.7"
+      - --top-p
+      - "0.8"
+      - --top-k
+      - "20"
+      - --presence-penalty
+      - "0"
+    ports:
+      - "127.0.0.1:8000:8000"
+      - "172.17.0.1:8000:8000"
+    volumes:
+      - ./models:/models:ro
+      - ./chat_template.jinja:/config/chat_template.jinja:ro
+      - ninfer-cache:/cache
+    ulimits:
+      memlock: -1
+    deploy:
+      resources:
+        reservations:
+          devices: [{driver: nvidia, count: all, capabilities: [gpu]}]
+    restart: unless-stopped
+    logging:
+      options: {max-size: "50m", max-file: "3"}
+
+  ngram-lock:                               # keeps the n-gram table's file pages in RAM (decode ~230 vs ~80 tok/s
+    image: python:3.12-slim                 # uncached): unlocks if MemAvailable < 1 GiB, re-locks after 10 min
+    container_name: ninfer-ngram-lock       # once there is 3 GiB headroom. Script: ngram_lock.py
+    entrypoint: ["python3", "-I", "/lock/ngram_lock.py"]
+    environment:
+      TABLE: /models/Qwen4-35B-A3B-ngram-table-IQ4_NL-ninfer-v3.ninfer
+    init: true
+    cap_add: [IPC_LOCK]
+    ulimits:
+      memlock: -1
+    network_mode: none
+    volumes:
+      - ./models:/models:ro
+      - ./ngram_lock.py:/lock/ngram_lock.py:ro
+    restart: unless-stopped
+    logging:
+      options: {max-size: "1m", max-file: "2"}
+
+volumes:
+  ninfer-cache:

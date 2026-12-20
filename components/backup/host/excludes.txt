@@ -1,0 +1,33 @@
+# restic excludes (paths as seen inside the backup container: /src = $HOME)
+# Hermes: caches, pm-installed dependencies (re-installed with `hermes pm install`), logs, the live SQLite file
+# (backed up as dumps/hermes-state.db instead)
+/src/.hermes/.cache
+/src/.hermes/cache
+/src/.hermes/installs
+/src/.hermes/tools
+/src/.hermes/logs
+/src/.hermes/models_dev_cache.json
+/src/.hermes/state.db
+/src/.hermes/state.db-wal
+/src/.hermes/state.db-shm
+/src/.hermes/home/.cache
+# Models are re-downloaded / re-built on restore (see each component's Install)
+/src/tts/models
+/src/recall/models
+/src/ninfer-all/models
+# Home Assistant history database and generated TTS audio
+/src/homeassistant/config/home-assistant_v2.db*
+/src/homeassistant/config/tts
+# This tool's own cache
+/src/backup/cache
+# Browser caches (the profile with logins stays in the backup)
+/src/browser/config/**/Cache
+/src/browser/config/**/Code Cache
+/src/browser/config/**/GPUCache
+/src/browser/config/**/Service Worker/CacheStorage
+/src/browser/config/**/component_crx_cache
+# archive worker scratch data (Paperless holds the documents)
+/src/archivki/data
+/src/archivki/test
+__pycache__
+*.pyc

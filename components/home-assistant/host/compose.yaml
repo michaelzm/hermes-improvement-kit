@@ -1,0 +1,28 @@
+# Home Assistant for Hermes: bridges the Hue Bridge, Matter devices (shared with Apple Home via
+# Matter multi-admin) and Roborock. Host network: needed for mDNS/Matter (IPv6) discovery.
+# UI: http://<HOST>:8123   Matter server: ws://localhost:5580/ws (only HA uses it)
+services:
+  homeassistant:
+    image: ghcr.io/home-assistant/home-assistant:stable
+    container_name: homeassistant
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      TZ: <TIMEZONE>
+    volumes:
+      - ./config:/config
+      - /etc/localtime:/etc/localtime:ro
+    mem_limit: 1500m
+    depends_on: [matter-server]
+
+  matter-server:
+    image: ghcr.io/home-assistant-libs/python-matter-server:stable
+    container_name: matter-server
+    restart: unless-stopped
+    network_mode: host
+    security_opt:
+      - apparmor:unconfined
+    command: --storage-path /data --paa-root-cert-dir /data/credentials --primary-interface <LAN_INTERFACE> --log-level debug
+    volumes:
+      - ./matter:/data
+    mem_limit: 512m

@@ -1,0 +1,23 @@
+# Multilingual text embeddings on the CPU for Hermes' memory (Hindsight) and the document archive (Paperless AI).
+# Install to $HOME/embeddings/ with the GGUF in ./models (see README: convert it yourself or download it).
+# Ports: this machine (127.0.0.1) and the docker0 gateway (172.17.0.1) = host.docker.internal for other containers.
+services:
+  embed:
+    image: ghcr.io/ggml-org/llama.cpp:server
+    container_name: embed
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8091:8080"
+      - "172.17.0.1:8091:8080"
+    volumes:
+      - ./models:/models:ro
+    # microsoft/harrier-oss-v1-0.6b (MIT, MTEB multilingual v2 69.0), converted from the official safetensors with
+    # llama.cpp convert_hf_to_gguf.py to Q8_0 (checked against the transformers reference: cosine 0.9998). Last-token
+    # pooling (the tokenizer appends <|endoftext|>); queries need "Instruct: ...\nQuery: ", documents no prefix.
+    # 2 slots x 4096 tokens (memory chunks are <=~500 tokens, queries <=~600); 6 of 16 CPU threads.
+    command: >
+      -m /models/harrier-oss-v1-0.6b-Q8_0.gguf --alias harrier-oss-v1-0.6b --embedding --pooling last
+      -c 8192 --parallel 2 -b 4096 -ub 4096 --threads 6 --threads-batch 6
+      --host 0.0.0.0 --port 8080 --no-webui
+    cpus: 6
+    mem_limit: 1536m

@@ -1,0 +1,9 @@
+[Unit]
+Description=Keep the Thread route fix current
+
+[Timer]
+OnBootSec=30s
+OnUnitActiveSec=2min
+
+[Install]
+WantedBy=timers.target

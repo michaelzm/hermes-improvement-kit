@@ -1,0 +1,5 @@
+name: ha_admin
+kind: standalone
+version: 0.1.0
+description: Home Assistant admin for Hermes - manage automations (validated, backed up, auto-restored on failure), helpers, entity names/areas, integration status
+author: local

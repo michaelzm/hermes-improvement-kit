@@ -1,0 +1,6 @@
+#!/bin/bash
+# local: restart Chromium when it exits (e.g. Hermes closed the last tab), so CDP and the viewer stay usable
+while true; do
+  wrapped-chromium ${CHROME_CLI}
+  sleep 3
+done

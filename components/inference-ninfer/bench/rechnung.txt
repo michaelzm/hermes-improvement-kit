@@ -1,0 +1,19 @@
+Stadtwerke Beispielstadt GmbH
+Musterweg 12, 80331 München
+
+Rechnung Nr. 2026-118734
+Kundennummer: 4471-0093
+Rechnungsdatum: 14.11.2026
+
+Leistungszeitraum 01.10.2026 bis 31.10.2026
+
+Position                     Menge     Einzelpreis    Betrag
+Arbeitspreis Strom           412 kWh   0,3127 €       128,83 €
+Grundpreis                   1 Monat   14,90 €        14,90 €
+Zählermiete                  1 Monat   2,15 €         2,15 €
+Zwischensumme netto                                   145,88 €
+Umsatzsteuer 19 %                                     27,72 €
+Gesamtbetrag                                          173,60 €
+
+Der Betrag wird am 28.11.2026 von Ihrem Konto abgebucht.
+Bei Fragen erreichen Sie uns unter 089 1234567.

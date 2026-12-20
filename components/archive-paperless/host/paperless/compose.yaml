@@ -1,0 +1,68 @@
+# Paperless-ngx document archive (OCR deu+eng, AI suggestions/chat by the local Qwen4, search embeddings from the
+# local embedding server, see components/embeddings). Admin login and DB secrets in secrets.env.
+# Ports: localhost + docker0 (for Hermes and archivki). To open the web UI to the home LAN, replace both lines with
+# "8095:8000" (the reference machine did this on request; login required).
+name: paperless
+services:
+  broker:
+    image: docker.io/library/redis:7-alpine
+    container_name: paperless-broker
+    restart: unless-stopped
+    volumes: [./redis:/data]
+    mem_limit: 128m
+  db:
+    image: docker.io/library/postgres:17-alpine
+    container_name: paperless-db
+    restart: unless-stopped
+    env_file: secrets.env
+    environment:
+      POSTGRES_DB: paperless
+      POSTGRES_USER: paperless
+    volumes: [./pgdata:/var/lib/postgresql/data]
+    mem_limit: 512m
+  webserver:
+    image: ghcr.io/paperless-ngx/paperless-ngx:latest
+    container_name: paperless
+    restart: unless-stopped
+    depends_on: [db, broker]
+    ports:
+      - "127.0.0.1:8095:8000"
+      - "172.17.0.1:8095:8000"
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    env_file: secrets.env
+    environment:
+      PAPERLESS_REDIS: redis://broker:6379
+      PAPERLESS_DBHOST: db
+      PAPERLESS_DBUSER: paperless
+      PAPERLESS_URL: http://<HOST>:8095
+      PAPERLESS_ALLOWED_HOSTS: <HOST>,localhost,127.0.0.1,host.docker.internal,paperless
+      PAPERLESS_CSRF_TRUSTED_ORIGINS: http://<HOST>:8095,http://localhost:8095
+      PAPERLESS_COOKIE_SECURE: "false"
+      PAPERLESS_TIME_ZONE: Europe/Berlin
+      PAPERLESS_OCR_LANGUAGE: deu+eng
+      PAPERLESS_OCR_MODE: auto
+      PAPERLESS_TASK_WORKERS: 1
+      PAPERLESS_THREADS_PER_WORKER: 4
+      PAPERLESS_FILENAME_FORMAT: "{{ correspondent }}/{{ created_year }}/{{ created }} {{ title }}"
+      PAPERLESS_FILENAME_FORMAT_REMOVE_NONE: "true"
+      USERMAP_UID: "1000"
+      USERMAP_GID: "1000"
+      # AI: suggestions/chat via the local Qwen4 (OpenAI-compatible, thinking off), embeddings via the local embed server
+      PAPERLESS_AI_ENABLED: "true"
+      PAPERLESS_AI_LLM_BACKEND: openai-like
+      PAPERLESS_AI_LLM_ENDPOINT: http://host.docker.internal:8000/v1
+      PAPERLESS_AI_LLM_MODEL: qwen4
+      PAPERLESS_AI_LLM_API_KEY: local
+      PAPERLESS_AI_LLM_EXTRA_PARAMS: '{"extra_body": {"chat_template_kwargs": {"enable_thinking": false}}}'
+      PAPERLESS_AI_LLM_OUTPUT_LANGUAGE: German
+      PAPERLESS_AI_LLM_REQUEST_TIMEOUT: "300"
+      PAPERLESS_AI_LLM_EMBEDDING_BACKEND: openai-like
+      PAPERLESS_AI_LLM_EMBEDDING_ENDPOINT: http://host.docker.internal:8091/v1
+      PAPERLESS_AI_LLM_EMBEDDING_MODEL: harrier-oss-v1-0.6b
+      PAPERLESS_AI_LLM_EMBEDDING_API_KEY: local
+    volumes:
+      - ./data:/usr/src/paperless/data
+      - ./media:/usr/src/paperless/media
+      - ./export:/usr/src/paperless/export
+      - ./consume:/usr/src/paperless/consume
+    mem_limit: 3g

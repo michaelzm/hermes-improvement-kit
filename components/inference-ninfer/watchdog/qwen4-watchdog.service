@@ -1,0 +1,6 @@
+[Unit]
+Description=Restart the Qwen4 server when its engine died (CUDA OOM etc.)
+
+[Service]
+Type=oneshot
+ExecStart=%h/ninfer-all/watchdog/qwen4-watchdog.sh

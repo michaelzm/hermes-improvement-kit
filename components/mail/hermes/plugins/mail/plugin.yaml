@@ -1,0 +1,5 @@
+name: mail
+kind: standalone
+version: 0.1.0
+description: Own mailbox via the local mail service (~/mail) - read/search/attachment tools; sending only after the owner's 👍 on a Signal approval card (Freigabe)
+author: local

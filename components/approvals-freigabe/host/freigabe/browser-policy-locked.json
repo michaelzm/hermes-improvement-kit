@@ -1,0 +1,15 @@
+{
+  "URLBlocklist": [
+    "rewe.de/checkout",
+    "rewe.de/shop/checkout",
+    "rewe.de/kasse",
+    "rewe.de/bestellung/abschliessen",
+    "paypal.com",
+    "paypal.de",
+    "klarna.com",
+    "klarna.de"
+  ],
+  "URLAllowlist": [
+    "rewe.de/shop/checkout/basket"
+  ]
+}

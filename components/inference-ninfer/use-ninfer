@@ -1,0 +1,27 @@
+#!/bin/bash
+# Switch the Qwen4 server from HyperQwen to ninfer-all. Back: $HOME/ninfer-all/use-hyperqwen
+# Also the first start on a fresh machine. Hermes, Hindsight, Paperless and archivki have no model for the
+# ~1-3 minutes of the switch. Afterwards it sets Hermes' model.context_length to --max-context and restarts Hermes.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")"
+running() { docker ps --format '{{.Names}}' | grep -qx "$1"; }
+if running ninfer-qwen4; then echo "ninfer-all is already the active server"; exit 0; fi
+if [ -d "$HOME/HyperQwen/qwen4" ]; then                     # only if HyperQwen is installed (rollback option)
+  echo "stopping HyperQwen (qwen4 + ngram-lock)..."
+  (cd "$HOME/HyperQwen/qwen4" && docker compose stop)
+fi
+start=$(date +%s)
+docker compose up -d
+echo "waiting for ninfer-all..."
+until [ "$(curl -s -m 60 -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/v1/chat/completions -H 'Content-Type: application/json' \
+      -d '{"model":"qwen4","max_tokens":1,"messages":[{"role":"user","content":"ok"}],"chat_template_kwargs":{"enable_thinking":false}}')" = 200 ]; do
+  running ninfer-qwen4 || { echo "ninfer-all stopped during startup: docker logs ninfer-qwen4 (back: $HOME/ninfer-all/use-hyperqwen)" >&2; exit 1; }
+  [ "$(docker inspect ninfer-qwen4 --format '{{.RestartCount}}')" = 0 ] || { echo "ninfer-all crashed during startup: docker logs ninfer-qwen4 (back: $HOME/ninfer-all/use-hyperqwen)" >&2; exit 1; }
+  [ $(( $(date +%s) - start )) -lt 900 ] || { echo "ninfer-all not ready after 15 min (back: $HOME/ninfer-all/use-hyperqwen)" >&2; exit 1; }
+  sleep 5
+done
+echo "ninfer-all ready after $(( $(date +%s) - start ))s"
+ctx=$(grep -A1 -- '- --max-context$' compose.yaml | tail -1 | tr -dc 0-9)
+docker exec -u hermes hermes hermes config set model.context_length "$ctx" >/dev/null
+docker restart hermes >/dev/null
+echo "Hermes context -> $ctx, Hermes restarted"

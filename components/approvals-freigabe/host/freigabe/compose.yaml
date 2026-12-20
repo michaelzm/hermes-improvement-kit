@@ -1,0 +1,20 @@
+# Freigabe: the one approval service. The agent requests, the owner approves with 👍 on Signal, this service acts.
+# Capabilities: capabilities.json (copy of capabilities.example.json; rebuild after edits: docker compose up -d --build).
+services:
+  freigabe:
+    build: .
+    image: freigabe:latest
+    container_name: freigabe
+    restart: unless-stopped
+    env_file: [.env]
+    environment:
+      SIGNAL_URL: http://172.17.0.1:8096          # signal-cli JSON-RPC daemon (components/signal)
+      MAIL_URL: http://172.17.0.1:8093            # mail service (components/mail)
+      OWNER_SIGNAL: "<OWNER_SIGNAL_NUMBER>"        # the only sender whose 👍/👎 counts
+    ports:
+      - "127.0.0.1:8098:8098"
+      - "172.17.0.1:8098:8098"                    # for the Hermes container (docker0 gateway); never the LAN
+    volumes:
+      - ${HOME}/browser/policies:/policies        # the browser mounts this read-only; Hermes cannot reach it
+      - ./data:/data
+    mem_limit: 128m

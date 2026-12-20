@@ -1,0 +1,26 @@
+# Merge into ~/.hermes/config.yaml (keys shown with their parents; keep everything else as it is).
+plugins:
+  enabled:
+    - homeassistant          # official plugin: ha_list_entities, ha_get_state, ha_list_services, ha_call_service
+    - ha_admin               # this component: automations/helpers/registry/integration health
+platform_toolsets:           # add the two toolsets to every platform you use, e.g.:
+  signal: [hermes-signal, homeassistant, ha_admin]
+platforms:
+  homeassistant:
+    extra:
+      # State changes of these entities are sent into the owner's chat as events; SOUL rules decide what to say.
+      watch_entities:
+        - input_boolean.zuhause                    # presence (heating follows it)
+        - vacuum.roborock_s7                       # example vacuum entity
+        - sensor.roborock_s7_staubsauger_fehler    # example vacuum error sensor
+      deliver: signal
+      deliver_mode: session      # events land in the owner's running chat session (the agent sees the context)
+      cooldown_seconds: 5
+    gateway_restart_notification: false
+display:
+  platforms:
+    homeassistant:             # events are not the user talking: keep this channel quiet
+      tool_progress: false
+      interim_assistant_messages: false
+      long_running_notifications: false
+      suppress_warning_notifications: true

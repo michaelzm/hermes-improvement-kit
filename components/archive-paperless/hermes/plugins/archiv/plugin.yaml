@@ -1,0 +1,5 @@
+name: archiv
+kind: standalone
+version: 0.1.0
+description: Signal archive mode - "/archivan", send photos/PDFs of pages, "/archivaus" splits them into documents and files them in Paperless (the model never sees the pages)
+author: local

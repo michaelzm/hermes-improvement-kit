@@ -1,0 +1,18 @@
+{
+  "rewe_bestellen": {
+    "title": "REWE-Bestellung aufgeben",
+    "explain": "Kasse im Browser wird für eine Bestellung geöffnet (Abholung). Zahlungsseiten (PayPal/Klarna) bleiben gesperrt.",
+    "callers": ["iris"],
+    "effect": {"type": "browser_unlock", "patterns": ["rewe\\.de/"]},
+    "window_minutes": 20,
+    "request_ttl_minutes": 120,
+    "one_at_a_time": true
+  },
+  "mail_senden": {
+    "title": "E-Mail senden",
+    "explain": "Diese E-Mail wird genau so von <BOT_MAILBOX> verschickt.",
+    "callers": ["mail"],
+    "effect": {"type": "mail_send"},
+    "request_ttl_minutes": 1440
+  }
+}

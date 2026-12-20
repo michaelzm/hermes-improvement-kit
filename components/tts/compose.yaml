@@ -1,0 +1,21 @@
+# Local text-to-speech for Hermes: KittenTTS 2 mini on the CPU, only the int8 model and one German voice (iris).
+# OpenAI-compatible (/v1/audio/speech); Hermes uses it via tts.provider: openai + tts.openai.base_url.
+# Install to $HOME/tts/. Ports: this machine (127.0.0.1) and the docker0 gateway (172.17.0.1) for the Hermes container.
+services:
+  tts:
+    build: ./service
+    image: tts-kitten:latest
+    container_name: tts
+    restart: unless-stopped
+    env_file: .env                 # TTS_TOKEN (see .env.example)
+    environment:
+      HF_HUB_OFFLINE: "1"          # the model is prepared once into ./models; nothing is fetched at runtime
+      TTS_VOICE: iris
+      TTS_LANGUAGE: de
+    ports:
+      - "127.0.0.1:8094:8094"
+      - "172.17.0.1:8094:8094"
+    volumes:
+      - ./models:/models:ro
+    cpus: 4
+    mem_limit: 1500m

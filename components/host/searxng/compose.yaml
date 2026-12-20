@@ -1,0 +1,18 @@
+# SearXNG: self-hosted metasearch used by Hermes (web.search_backend: searxng, SEARXNG_URL=http://host.docker.internal:8888).
+# Install to $HOME/searxng/ with config/settings.yml from settings.yml.example.
+# Reachable from this machine (127.0.0.1:8888) and from containers via the docker0 gateway; not from the LAN.
+services:
+  searxng:
+    image: searxng/searxng:latest
+    container_name: searxng
+    restart: unless-stopped
+    network_mode: bridge
+    ports:
+      - "127.0.0.1:8888:8080"
+      - "172.17.0.1:8888:8080"
+    volumes:
+      - ./config:/etc/searxng
+      - searxng-cache:/var/cache/searxng
+    mem_limit: 512m
+volumes:
+  searxng-cache:

@@ -1,0 +1,27 @@
+# archivki: reads every Paperless document with PaddleOCR (CPU) + Qwen4 vision and files it.
+# Secrets (PAPERLESS_TOKEN of the Paperless user "archivki": view/change documents, add correspondents, no delete) in secrets.env.
+# Before the first start: docker volume create archivki-models   (PaddleOCR models, ~0.5 GB, survive rebuilds)
+services:
+  archivki:
+    build: .
+    image: archivki:latest
+    container_name: archivki
+    restart: unless-stopped        # the process exits after each batch to free RAM; Docker starts a fresh small poller
+    user: "1000:1000"
+    env_file: secrets.env
+    environment:
+      PAPERLESS_URL: http://host.docker.internal:8095
+      ARCHIVKI_LLM_URL: http://host.docker.internal:8000/v1
+      ARCHIVKI_RECIPIENTS: "<OWNER_FULL_NAMES>"   # names on the owner's letters: never filed as sender
+      ARCHIVKI_THREADS: "8"
+      PADDLE_PDX_CACHE_HOME: /models
+      HOME: /data
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    volumes:
+      - ./data:/data
+      - archivki-models:/models
+    mem_limit: 6g
+    cpus: 10
+volumes:
+  archivki-models:
+    external: true

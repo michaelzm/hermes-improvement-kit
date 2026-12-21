@@ -945,7 +945,9 @@ def after_wake(slept_from: float, planned: float, offset_gain: float):
         for _ in range(8):                         # the network needs a few seconds after resume
             s = esp_status(max_age=0)
             if s is not None:
-                via_esp = 0 <= s.get("last_wol_s", -1) <= 120 and s.get("last_urgent_s", -1) >= 0
+                by = s.get("last_wol_by")             # older firmware: no field, guess from the last message
+                via_esp = 0 <= s.get("last_wol_s", -1) <= 120 and (
+                    by == "signal" if by is not None else 0 <= s.get("last_urgent_s", -1) <= 120)
                 break
             time.sleep(1)
     log(f"woke after {offset_gain / 60:.1f} min" + (" (Signal message via ESP)" if via_esp else

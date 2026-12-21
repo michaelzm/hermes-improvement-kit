@@ -4,7 +4,8 @@
 // chat.signal.org, sees every envelope for its own device queue (end-to-end encrypted; it has no keys and never
 // decrypts), acks it, and reads only the cleartext envelope metadata: "urgent" (real messages and typing are urgent,
 // receipts/sync are not) and the sender service id (copies of the assistant's own outgoing messages are skipped).
-// For an urgent foreign envelope it broadcasts a WoL magic packet. GET /status (JSON) and GET /wake on port 80.
+// For an urgent foreign envelope (message, typing, reaction; tested 2026-12-21) it broadcasts a WoL magic packet;
+// receipts are not urgent and don't wake the box. GET /status (JSON) and GET /wake on port 80.
 //
 // TLS: Signal's server picks an Ed25519 certificate (unsupported by mbedTLS) whenever the client offers ECDSA, so the
 // client offers RSA PKCS#1 signatures and ECDHE-RSA suites only; Signal's own root CA is pinned (signal-ca.pem).
@@ -52,6 +53,7 @@ static struct {
     int64_t boot_us, connected_since_us, last_rx_us, last_wol_us, last_urgent_us;
     uint32_t wol_count, urgent_count, envelope_count, connects, wol_today;
     int wol_day, pc_awake;
+    const char *last_wol_by;          // "signal" or "manual"
     bool connected;
     char last_err[80];
 } st;
@@ -81,6 +83,7 @@ static void send_wol(const char *why)
     }
     close(s);
     st.last_wol_us = now_us();
+    st.last_wol_by = strncmp(why, "manual", 6) ? "signal" : "manual";
     st.wol_count++;
     time_t t = time(NULL);
     struct tm lt;
@@ -493,11 +496,11 @@ static esp_err_t status_get(httpd_req_t *r)
     snprintf(b, sizeof b,
              "{\"connected\":%s,\"connected_for_s\":%ld,\"last_rx_s\":%ld,\"last_wol_s\":%ld,\"last_urgent_s\":%ld,"
              "\"wol_count\":%lu,\"urgent_count\":%lu,\"envelopes\":%lu,\"connects\":%lu,\"uptime_s\":%ld,"
-             "\"heap\":%lu,\"rssi\":%d,\"pc_awake\":%d,\"last_error\":\"%s\"}",
+             "\"heap\":%lu,\"rssi\":%d,\"pc_awake\":%d,\"last_wol_by\":\"%s\",\"last_error\":\"%s\"}",
              st.connected ? "true" : "false", st.connected ? ago_s(st.connected_since_us) : -1, ago_s(st.last_rx_us),
              ago_s(st.last_wol_us), ago_s(st.last_urgent_us), (unsigned long)st.wol_count,
              (unsigned long)st.urgent_count, (unsigned long)st.envelope_count, (unsigned long)st.connects,
-             ago_s(st.boot_us), (unsigned long)esp_get_free_heap_size(), ap.rssi, st.pc_awake, st.last_err);
+             ago_s(st.boot_us), (unsigned long)esp_get_free_heap_size(), ap.rssi, st.pc_awake, st.last_wol_by, st.last_err);
     httpd_resp_set_type(r, "application/json");
     return httpd_resp_sendstr(r, b);
 }
@@ -539,6 +542,7 @@ void app_main(void)
 {
     st.boot_us = now_us();
     st.pc_awake = -1;
+    st.last_wol_by = "";
     st.wol_day = -1;
     setenv("TZ", "CET-1CEST,M3.5.0,M10.5.0/3", 1);
     tzset();

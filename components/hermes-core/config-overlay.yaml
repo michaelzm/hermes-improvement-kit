@@ -47,11 +47,12 @@ plugins:
     - ha_admin                              # components/home-assistant
     - homeassistant                         # official Home Assistant plugin (catalog)
     - claude_relay                          # components/claude-relay (optional)
+    - schlaf                                # components/sleep (tool "wachplan", toolset "schlaf")
     - hermes-session-reset-policy           # community plugin, see README "Session reset"
 
 platform_toolsets:                          # plugin toolsets must be listed per platform, or the agent never sees them
-  signal: [hermes-signal, mail, homeassistant, ha_admin, freigabe, archiv]
-  cli: [hermes-cli, mail, homeassistant, ha_admin, freigabe, archiv]
+  signal: [hermes-signal, mail, homeassistant, ha_admin, freigabe, archiv, schlaf]
+  cli: [hermes-cli, mail, homeassistant, ha_admin, freigabe, archiv, schlaf]
 
 platforms:
   signal:

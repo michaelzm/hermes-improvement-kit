@@ -1,0 +1,11 @@
+[Unit]
+Description=sleep controller + model gate (:8000 -> ninfer :8010)
+After=docker.service network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 -u %h/sleep/sleepd.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

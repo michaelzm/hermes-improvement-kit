@@ -13,7 +13,7 @@ fi
 start=$(date +%s)
 docker compose up -d
 echo "waiting for ninfer-all..."
-until [ "$(curl -s -m 60 -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/v1/chat/completions -H 'Content-Type: application/json' \
+until [ "$(curl -s -m 60 -o /dev/null -w '%{http_code}' http://127.0.0.1:8010/v1/chat/completions -H 'Content-Type: application/json' \
       -d '{"model":"qwen4","max_tokens":1,"messages":[{"role":"user","content":"ok"}],"chat_template_kwargs":{"enable_thinking":false}}')" = 200 ]; do
   running ninfer-qwen4 || { echo "ninfer-all stopped during startup: docker logs ninfer-qwen4 (back: $HOME/ninfer-all/use-hyperqwen)" >&2; exit 1; }
   [ "$(docker inspect ninfer-qwen4 --format '{{.RestartCount}}')" = 0 ] || { echo "ninfer-all crashed during startup: docker logs ninfer-qwen4 (back: $HOME/ninfer-all/use-hyperqwen)" >&2; exit 1; }
@@ -24,4 +24,5 @@ echo "ninfer-all ready after $(( $(date +%s) - start ))s"
 ctx=$(grep -A1 -- '- --max-context$' compose.yaml | tail -1 | tr -dc 0-9)
 docker exec -u hermes hermes hermes config set model.context_length "$ctx" >/dev/null
 docker restart hermes >/dev/null
+systemctl --user start hermes-sleepd 2>/dev/null && echo "sleep controller + model gate (:8000) started" || true
 echo "Hermes context -> $ctx, Hermes restarted"

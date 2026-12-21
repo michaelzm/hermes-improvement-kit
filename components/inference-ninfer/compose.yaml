@@ -3,7 +3,9 @@
 # never with "docker compose up" while another Qwen4 server (e.g. HyperQwen) holds the GPU: each needs the whole card.
 #
 # API: http://127.0.0.1:8000/v1 and 172.17.0.1:8000 (the docker0 gateway = host.docker.internal for Hermes, Hindsight,
-# Paperless, archivki), model "qwen4". Not published to the LAN.
+# Paperless, archivki), model "qwen4". Not published to the LAN. :8000 is the model gate of components/sleep, which
+# forwards to this container on 127.0.0.1:8010 and starts it on demand. WITHOUT components/sleep publish
+# "127.0.0.1:8000:8000" and "172.17.0.1:8000:8000" here instead, and use :8000 in use-ninfer and the watchdog.
 #   --temperature 0.7 --top-p 0.8 --top-k 20   default sampling for requests that send none (Hermes sends none).
 #                                              Higher defaults (temp 1.0) produced garbled German words.
 #   --presence-penalty 0                       Qwen's non-thinking default (1.5) hurts copying OCR text verbatim
@@ -69,8 +71,7 @@ services:
       - --presence-penalty
       - "0"
     ports:
-      - "127.0.0.1:8000:8000"
-      - "172.17.0.1:8000:8000"
+      - "127.0.0.1:8010:8000"   # only the model gate (components/sleep) talks to it; clients use the gate on :8000
     volumes:
       - ./models:/models:ro
       - ./chat_template.jinja:/config/chat_template.jinja:ro

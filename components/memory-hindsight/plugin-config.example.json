@@ -9,7 +9,7 @@
   "recall_sync": true,
   "recall_types": "observation",
   "recall_min_scores": {"semantic": 0.4},
-  "recall_indicator": true,
+  "recall_indicator": false,
   "retain_indicator": false,
   "auto_recall": true,
   "auto_retain": true,

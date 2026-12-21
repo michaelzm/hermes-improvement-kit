@@ -5,6 +5,8 @@ set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 running() { docker ps --format '{{.Names}}' | grep -qx "$1"; }
 if running qwen4-qwen4-1; then echo "HyperQwen is already the active server"; exit 0; fi
+echo "stopping the sleep controller (its model gate holds :8000 and only knows ninfer-all)..."
+systemctl --user stop hermes-sleepd 2>/dev/null || true
 echo "stopping ninfer-all..."
 docker compose stop
 cd "$HOME/HyperQwen/qwen4"

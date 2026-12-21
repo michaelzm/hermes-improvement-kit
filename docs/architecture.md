@@ -37,7 +37,8 @@ and nothing is exposed to the LAN unless a README says so.
 
 | Port | Service | Component | Bound to |
 |---|---|---|---|
-| 8000 | Qwen4 (ninfer-all, OpenAI API, model id `qwen4`) | inference-ninfer | 127.0.0.1, 172.17.0.1 |
+| 8000 | Model gate (sleep controller): OpenAI API for Qwen4, model id `qwen4`; starts the model on demand | sleep | 127.0.0.1, 172.17.0.1 |
+| 8010 | Qwen4 itself (ninfer-all), only the gate talks to it | inference-ninfer | 127.0.0.1 |
 | 8091 | Embeddings (llama.cpp, harrier-oss-v1-0.6b) | embeddings | 127.0.0.1, 172.17.0.1 |
 | 8093 | Mail service | mail | 127.0.0.1, 172.17.0.1 |
 | 8094 | TTS (KittenTTS 2, OpenAI `/v1/audio/speech`) | tts | 127.0.0.1, 172.17.0.1 |

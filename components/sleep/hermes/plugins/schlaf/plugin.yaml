@@ -1,0 +1,5 @@
+name: schlaf
+kind: standalone
+version: 0.1.0
+description: Wake plan of the host (sleeps when idle) - show it, stay awake for long work, add one-off wake times
+author: local

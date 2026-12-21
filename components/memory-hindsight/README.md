@@ -144,6 +144,11 @@ write 20–50 questions with regexes for the answering memory, then
 - Never `docker compose down -v` here: `-v` deletes the memory volume.
 
 ## Gotchas
+- **`recall_indicator` defaults to true** and sends a "🧠 Hindsight — recalled N memories" line to the chat before every
+  answer. The example config turns it off (as `retain_indicator`).
+- **With components/sleep the model is often cold** when a message arrives. Hermes gives memory prefetch only 8 s (not
+  configurable), so `qwen_pick` asks the gate (`/gate/model`) and uses search order directly while the model loads; for
+  chat messages the voiceproxy holds the message until the model is up, so the full pipeline still runs.
 - **The plugin defaults to Hindsight CLOUD** and reads `HINDSIGHT_API_KEY` from Hermes' env as a cloud key. Three
   guards keep it local: `"mode": "local_external"` in config.json, `HINDSIGHT_MODE=local_external` in
   `~/.hermes/.env`, and `extra_hosts` mapping `api.hindsight.*` to 127.0.0.1. Never put the key into `.env`.

@@ -3,12 +3,17 @@
 Hermes sends TTS voice replies to Signal as Ogg/Opus, which Signal on iOS cannot play. For every JSON-RPC "send"
 whose attachments include Ogg/Opus audio, this converts the audio to AAC (.m4a, what Signal's own voice notes use)
 into /outbox (shared with signal-cli) and sets voiceNote=true, so it arrives as a normal voice message.
-Everything else (other RPC calls, the SSE event stream) is passed through unchanged.
+Everything else (other RPC calls, the SSE event stream) is passed through unchanged, with one exception:
+when the machine just woke up and the model is still loading (~45 s, see ~/sleep), an incoming message is held back
+from Hermes until the model is ready (Hermes gives its memory lookup only 8 s, which a cold model would miss), and
+the owner sees "typing..." meanwhile.
 """
 import asyncio, json, logging, os, time, uuid
 from aiohttp import web, ClientSession, ClientTimeout
 
 UP = os.environ.get("UPSTREAM", "http://signal-cli:8080").rstrip("/")
+GATE = os.environ.get("MODEL_GATE", "").rstrip("/")      # sleep controller's model gate; empty = never hold
+OWNER = os.environ.get("OWNER", "")                      # gets the typing indicator while a message is held
 OUT = "/outbox"
 log = logging.getLogger("voiceproxy")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -112,6 +117,50 @@ async def rpc(request: web.Request) -> web.StreamResponse:
             return web.Response(body=await r.read(), status=r.status, content_type=r.content_type)
 
 
+async def model_up(s: ClientSession) -> bool:
+    try:
+        async with s.get(f"{GATE}/gate/model", timeout=ClientTimeout(total=3)) as r:
+            return (await r.json()).get("state") == "up"
+    except Exception:  # noqa: BLE001 - no gate: never hold
+        return True
+
+
+async def hold_for_model(source: str) -> None:
+    async with ClientSession() as s:
+        if not GATE or await model_up(s):
+            return
+        t0 = time.time()
+        log.info("message arrived while the model loads: holding it until the model is ready")
+        ready = asyncio.ensure_future(s.get(f"{GATE}/gate/ready?wait=150", timeout=ClientTimeout(total=160)))
+        while not ready.done() and time.time() - t0 < 160:
+            if OWNER and source == OWNER:
+                try:
+                    await s.post(f"{UP}/api/v1/rpc", json={"jsonrpc": "2.0", "id": "hold-typing", "method": "sendTyping",
+                                                          "params": {"recipient": [OWNER]}}, timeout=ClientTimeout(total=5))
+                except Exception:  # noqa: BLE001
+                    pass
+            await asyncio.wait({ready}, timeout=10)
+        try:
+            (await ready).release()
+        except Exception:  # noqa: BLE001
+            pass
+        log.info("model ready after %.0f s, passing the message on", time.time() - t0)
+
+
+def needs_model(block: bytes) -> str | None:
+    """Sender of a real incoming message in this SSE event block, else None."""
+    for line in block.decode("utf-8", "replace").splitlines():
+        if line.startswith("data:"):
+            try:
+                env = (json.loads(line[5:]) or {}).get("envelope") or {}
+            except ValueError:
+                return None
+            dm = env.get("dataMessage") or {}
+            if (dm.get("message") or dm.get("attachments")) and not dm.get("reaction"):
+                return env.get("sourceNumber") or ""
+    return None
+
+
 async def passthrough(request: web.Request) -> web.StreamResponse:
     """Everything else, streamed (keeps the SSE /api/v1/events connection open)."""
     url = f"{UP}{request.rel_url}"
@@ -121,8 +170,20 @@ async def passthrough(request: web.Request) -> web.StreamResponse:
             resp = web.StreamResponse(status=r.status, headers={k: v for k, v in r.headers.items()
                                                                 if k.lower() in ("content-type", "cache-control")})
             await resp.prepare(request)
+            if not (GATE and request.path.startswith("/api/v1/events")):
+                async for chunk in r.content.iter_any():
+                    await resp.write(chunk)
+                await resp.write_eof()
+                return resp
+            buf = b""
             async for chunk in r.content.iter_any():
-                await resp.write(chunk)
+                buf += chunk.replace(b"\r\n", b"\n")
+                while b"\n\n" in buf:
+                    block, buf = buf.split(b"\n\n", 1)
+                    src = needs_model(block)
+                    if src is not None:
+                        await hold_for_model(src)
+                    await resp.write(block + b"\n\n")
             await resp.write_eof()
             return resp
 

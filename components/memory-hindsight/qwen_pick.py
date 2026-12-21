@@ -35,6 +35,7 @@ OWNER_NAME = "<OWNER_NAME>"          # the person the memory is about (as named 
 ASSISTANT_NAME = "<ASSISTANT_NAME>"  # the agent's persona name
 
 LLM_URL = "http://host.docker.internal:8000/v1/chat/completions"
+GATE_URL = "http://host.docker.internal:8000/gate/model"  # sleep controller (~/sleep): is the model loaded?
 MODEL = "qwen4"
 CANDIDATES = 50          # first-stage results shown to the picker
 PICK_MAX = 20            # memories the agent gets at most
@@ -67,6 +68,16 @@ _GATEWAY_PREAMBLE = "Do not guess a reply destination when these fields are insu
 _LABEL_RE = re.compile(r"^\s*(search query|query|suchanfrage|suche)\s*:\s*", re.I)
 
 logger = logging.getLogger("hindsight.qwen_pick")
+
+
+def model_loaded() -> bool:
+    """False while the sleep controller has the model unloaded or loading (~45 s): the rewrite and pick would only run
+    into their timeouts, so the search-order results are used directly. True if there is no gate."""
+    try:
+        with urllib.request.urlopen(GATE_URL, timeout=0.5) as resp:
+            return json.load(resp).get("state") == "up"
+    except Exception:  # noqa: BLE001
+        return True
 
 
 def _chat(system: str, user: str, max_tokens: int, timeout: float) -> str:
@@ -201,12 +212,13 @@ def install(mod) -> None:
             query = query[: self._recall_max_input_chars]
         try:
             t0 = time.monotonic()
-            history = recent_exchanges(db_path, self._session_id, query, _until_id)
-            rewritten = rewrite(query, history)
+            loaded = model_loaded()
+            history = recent_exchanges(db_path, self._session_id, query, _until_id) if loaded else []
+            rewritten = rewrite(query, history) if loaded else ""
             t1 = time.monotonic()
             found = candidates(self, f"{query}\n{rewritten}" if rewritten else query)
             t2 = time.monotonic()
-            chosen, how = pick(query, rewritten or query, found)
+            chosen, how = pick(query, rewritten or query, found) if loaded else (found[:FALLBACK], "model cold, search order")
             t3 = time.monotonic()
             logger.info(
                 "qwen_pick: %s, %d of %d memories in %.2fs (rewrite %.2fs with %d history msgs, recall %.2fs, pick %.2fs)",
@@ -221,7 +233,8 @@ def install(mod) -> None:
 
     def _tool_recall(self, args: dict) -> str:
         query = args["query"]
-        chosen, how = pick(query, query, candidates(self, query))
+        found = candidates(self, query)
+        chosen, how = pick(query, query, found) if model_loaded() else (found[:FALLBACK], "model cold, search order")
         logger.info("qwen_pick tool: %s, %d memories", how, len(chosen))
         tz = mod._hermes_now().tzinfo
         return (

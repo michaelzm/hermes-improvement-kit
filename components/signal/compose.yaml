@@ -25,6 +25,10 @@ services:
     container_name: signal-voiceproxy
     restart: unless-stopped
     depends_on: [signal-cli]
+    environment:
+      MODEL_GATE: http://host.docker.internal:8000   # ~/sleep model gate: hold messages while the model loads
+      OWNER: ${SIGNAL_OWNER:-}                       # in .env; gets "typing..." while a message is held
+    extra_hosts: ["host.docker.internal:host-gateway"]
     ports:
       - "127.0.0.1:8097:8080"
       - "172.17.0.1:8097:8080"

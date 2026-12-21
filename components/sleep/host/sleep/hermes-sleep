@@ -1,0 +1,29 @@
+#!/bin/sh
+# Root helper for ~/sleep/sleepd.py (installed to /usr/local/sbin, allowed for the owner via sudoers without password).
+#   hermes-sleep suspend <epoch>   set the RTC wake alarm (UTC epoch, 60 s .. 24 h ahead), verify it, suspend
+#   hermes-sleep kick-signal       drop signal-cli's dead connections to Signal after a wake, so it reconnects now
+set -eu
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+case "${1:-}" in
+suspend)
+  t="${2:-}"
+  case "$t" in ''|*[!0-9]*) echo "epoch must be a number" >&2; exit 2;; esac
+  now=$(date +%s)
+  [ "$t" -ge $((now + 60)) ] && [ "$t" -le $((now + 86400)) ] || { echo "wake time out of range" >&2; exit 2; }
+  # Wake-on-LAN (magic packet) as a manual way in; harmless if the NIC ignores it
+  dev=$(ip route show default 2>/dev/null | awk '{print $5; exit}')
+  [ -n "$dev" ] && ethtool -s "$dev" wol g 2>/dev/null || true
+  rtcwake -m no -t "$t" >/dev/null
+  got=$(cat /sys/class/rtc/rtc0/wakealarm 2>/dev/null || true)
+  [ "$got" = "$t" ] || { echo "RTC alarm not set (wanted $t, got '$got'), not suspending" >&2; exit 3; }
+  systemctl suspend
+  ;;
+kick-signal)
+  pid=$(docker inspect -f '{{.State.Pid}}' signal-cli 2>/dev/null || echo 0)
+  [ "$pid" -gt 1 ] || { echo "signal-cli not running" >&2; exit 1; }
+  nsenter -t "$pid" -n ss -K state established '( dport = :443 )' >/dev/null
+  ;;
+*)
+  echo "usage: hermes-sleep suspend <epoch> | kick-signal" >&2; exit 2
+  ;;
+esac

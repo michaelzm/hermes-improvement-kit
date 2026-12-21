@@ -16,7 +16,7 @@ itself and say what you want.
 
 ![local](https://img.shields.io/badge/runs-100%25%20local-2ea44f) ![gpu](https://img.shields.io/badge/GPU-1×%20RTX%203090%2024%20GB-76b900)
 ![model](https://img.shields.io/badge/model-Qwen4--35B--A3B-blue) ![chat](https://img.shields.io/badge/chat-Signal-3a76f0)
-![agents](https://img.shields.io/badge/written%20for-AI%20agents-8a2be2)
+![agents](https://img.shields.io/badge/written%20for-AI%20agents-8a2be2) ![license](https://img.shields.io/badge/license-MIT-green)
 
 ---
 
@@ -30,6 +30,7 @@ itself and say what you want.
 - [FAQ](#faq)
 - [Repository layout](#repository-layout)
 - [Status and contributing](#status-and-contributing)
+- [License](#license)
 
 ## Who this is for
 
@@ -190,6 +191,14 @@ are not built yet.
 Issues and pull requests are welcome: measurements on other GPUs, other chat platforms, translations, fixes.
 Please follow the component template ([docs/component-template.md](docs/component-template.md)), keep personal
 data out (placeholders, `*.env.example`) and run `sh scripts/privacy-scan.sh` before committing.
+
+## License
+
+[MIT](LICENSE). Files taken from other projects keep their own terms:
+`components/inference-ninfer/chat_template.jinja` is the model's own chat template (one default changed), and
+`components/esp-wake/fw/main/signal-ca.pem` is Signal's public root certificate from
+[signalapp/libsignal](https://github.com/signalapp/libsignal). Hermes Agent, Qwen4, Hindsight, Paperless-ngx,
+Home Assistant and the other tools are installed from their own sources under their own licenses.
 
 If this saved you time, a ⭐ helps other Hermes users find it.
 

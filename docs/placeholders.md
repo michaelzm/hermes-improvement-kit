@@ -22,3 +22,10 @@ grep -rnoE '<[A-Z][A-Z0-9_]+>' components docs | sort -u
 | `<TIMEZONE>` | IANA timezone | `Europe/Berlin` |
 
 User-facing texts (Signal notices, approval cards) are German. Translate them in place if needed.
+| `<OWNER_FULL_NAME>` | Owner's full name (email signature, sender name) | `Alex Example` |
+| `<PICKUP_MARKET>` | Grocery pickup market: name, address, market number | `REWE Example, Main St 1, market 123456` |
+| `<POSTCODE>` | Postcode used to choose the market | `80331` |
+| `<GROCERY_BUDGET>` | Weekly grocery budget | `60 EUR` |
+| `<LAN_INTERFACE>` | Host network interface (Home Assistant Matter, Thread route fix) | `enp3s0` |
+| `<BROWSER_VIEWER_URL>` | URL the owner opens for the shared browser viewer | `https://localhost:3001` |
+| `<SMS-CODE>`, `<PIN>` | Typed by the owner during Signal registration; never stored | |

@@ -41,8 +41,13 @@ Read this file, then only the component READMEs you need. Each component README 
 6. `memory-hindsight` → 7. `tts` → 8. `approvals-freigabe` → 9. `mail`, `browser` →
 10. `archive-paperless` → 11. `home-assistant` → 12. `backup` → 13. `claude-relay` (optional).
 
-Each component installs into its own folder `~/<name>` (compose project) and, for Hermes plugins,
-skills and scripts, into `~/.hermes/` (mounted as `/opt/data` in the Hermes container).
+Install folders differ from component names, because scripts and units refer to them. Each component
+README's "Files" table gives the exact target. Usual targets: `inference-ninfer` → `~/ninfer-all`,
+`embeddings` → `~/embeddings`, `memory-hindsight` → `~/hindsight`, `hermes-core` → `~/hermes`,
+`approvals-freigabe` → `~/freigabe`, `archive-paperless` → `~/paperless` + `~/archivki`,
+`home-assistant` → `~/homeassistant`, `host` → `~/desktop` + `~/searxng`; others `~/<name>`.
+Hermes plugins, skills and scripts go into `~/.hermes/` (mounted as `/opt/data` in the Hermes container).
+In component folders, `host/<dir>` installs to `~/<dir>` and `hermes/...` to `~/.hermes/...`.
 
 ## Conventions
 

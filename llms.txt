@@ -1,0 +1,38 @@
+# Hermes Agent Improvement Kit
+
+> Tested, measured improvements for a fully local, self-hosted Hermes Agent (Nous Research): Qwen4-35B-A3B on one
+> RTX 3090 (262k context, MTP + vision, 200+ tok/s), Hindsight long-term memory with LLM rewrite + pick recall
+> (~1 s), Signal chat with voice, host-side human approvals, Paperless-ngx archive, Home Assistant control,
+> encrypted backup, and a sleep controller with an ESP32 Wake-on-LAN listener. Each component is small,
+> documented and reversible, written for AI coding agents (AGENTS.md is the entry point).
+
+## Start here
+
+- [AGENTS.md](https://github.com/michaelzm/hermes-improvement-kit/blob/main/AGENTS.md): components, install order, conventions, rules for agents
+- [Architecture](https://github.com/michaelzm/hermes-improvement-kit/blob/main/docs/architecture.md): services, ports, trust boundaries
+- [Reference machine](https://github.com/michaelzm/hermes-improvement-kit/blob/main/docs/reference-machine.md): hardware, memory use, adapting to other GPUs
+- [Placeholders](https://github.com/michaelzm/hermes-improvement-kit/blob/main/docs/placeholders.md): personal values to fill in
+
+## Components
+
+- [host](https://github.com/michaelzm/hermes-improvement-kit/blob/main/components/host/README.md): The base the other components assume: a headless Ubuntu box with Docker and the NVIDIA runtime, user services that run without a login, working DNS for containers, and a private SearXNG for web search.
+- [inference-ninfer](https://github.com/michaelzm/hermes-improvement-kit/blob/main/components/inference-ninfer/README.md): Qwen4-35B-A3B on a single RTX 3090 via ninfer-all: 262k context, MTP drafting and image input at the same time, an OpenAI-compatible API on :8000 for Hermes and every helper service.
+- [embeddings](https://github.com/michaelzm/hermes-improvement-kit/blob/main/components/embeddings/README.md): A multilingual (German/English) embedding model on the CPU, OpenAI-compatible on :8091, shared by the agent's long-term memory (Hindsight) and the document archive (Paperless AI).
+- [signal](https://github.com/michaelzm/hermes-improvement-kit/blob/main/components/signal/README.md): The assistant's own Signal number: a signal-cli daemon on the host for Hermes' Signal adapter, plus a small proxy that turns voice replies into voice notes iOS can play and rewrites Hermes' English failure notices into German.
+- [hermes-core](https://github.com/michaelzm/hermes-improvement-kit/blob/main/components/hermes-core/README.md): Hermes Agent in Docker with the config changes that matter for a local Qwen4 + Signal setup: working reasoning, a quiet German chat, local speech in and out, daily session resets, and a behaviour-rules template.
+- [memory-hindsight](https://github.com/michaelzm/hermes-improvement-kit/blob/main/components/memory-hindsight/README.md): Long-term memory for Hermes with Hindsight, fully local, and a retrieval step that actually finds the right memory: Qwen4 rewrites the message, one Hindsight search returns 50 candidates, Qwen4 picks up to 20. 0.7–1.3 s per message instead of 6–9 s, ~10 relevant memories instead of ~100.
+- [tts](https://github.com/michaelzm/hermes-improvement-kit/blob/main/components/tts/README.md): Local German text-to-speech for Hermes' voice replies: KittenTTS 2 mini on the CPU behind an OpenAI-compatible `/v1/audio/speech` endpoint. Nothing leaves the machine.
+- [approvals-freigabe](https://github.com/michaelzm/hermes-improvement-kit/blob/main/components/approvals-freigabe/README.md): One host-side service through which the agent asks the owner for elevated actions (place a shop order, send an email); only the owner's 👍 on a Signal card unlocks them, and the service itself carries them out.
+- [mail](https://github.com/michaelzm/hermes-improvement-kit/blob/main/components/mail/README.md): A small host service that gives Hermes its own IMAP/SMTP mailbox to read, search and draft in; every outgoing email needs the owner's 👍 on Signal, and the mailbox password never enters the agent's container.
+- [browser](https://github.com/michaelzm/hermes-improvement-kit/blob/main/components/browser/README.md): A real, persistent Chromium that Hermes drives over CDP and the owner can watch and use through a web viewer, with a browser-enforced block on checkout/payment pages, chat commands to save logins, and a shopping skill.
+- [archive-paperless](https://github.com/michaelzm/hermes-improvement-kit/blob/main/components/archive-paperless/README.md): Photograph paper mail into Signal, and it lands split into documents, OCR'd, double-checked by a second reader and filed in Paperless-ngx; the agent can then search and quote it read-only.
+- [home-assistant](https://github.com/michaelzm/hermes-improvement-kit/blob/main/components/home-assistant/README.md): Lets the Hermes agent control and *maintain* a smart home (Hue, Matter/Thread thermostats shared with Apple Home, a robot vacuum): heating schedule as helpers, an admin plugin with validation/backup/rollback, a handbook skill, and watchdogs that report outages in the chat.
+- [backup](https://github.com/michaelzm/hermes-improvement-kit/blob/main/components/backup/README.md): Nightly encrypted backup of everything the Hermes setup needs to come back (configs, secrets, agent data, memory, archive, smart-home config) to iCloud Drive with restic over rclone, a chat watchdog, and the step-by-step restore of the whole machine.
+- [claude-relay](https://github.com/michaelzm/hermes-improvement-kit/blob/main/components/claude-relay/README.md): Talk to Claude Code on the server from Signal: `/claudean` opens a session, messages go to Claude Code and its answers come back on Signal, `/claudestopp` aborts a step, `/claudeaus` ends it. The Hermes agent stays out.
+- [sleep](https://github.com/michaelzm/hermes-improvement-kit/blob/main/components/sleep/README.md): Suspends the box when nothing is going on, wakes it on a timer to read Signal and before anything scheduled, and loads the model only when something needs it.
+- [esp-wake](https://github.com/michaelzm/hermes-improvement-kit/blob/main/components/esp-wake/README.md): An ESP32 on the LAN listens for Signal messages to the assistant and wakes the sleeping box (Wake-on-LAN) within seconds, so `components/sleep` can poll rarely and still answer fast.
+
+## Optional
+
+- [Restore procedure](https://github.com/michaelzm/hermes-improvement-kit/blob/main/docs/restore.md): rebuild the machine from backup
+- [Component template](https://github.com/michaelzm/hermes-improvement-kit/blob/main/docs/component-template.md): sections every component README has

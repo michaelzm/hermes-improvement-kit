@@ -16,3 +16,12 @@ __pycache__/
 *.pyc
 *.log
 components/memory-hindsight/eval/questions.local.py
+
+# esp-wake firmware: generated secrets and build output
+components/esp-wake/fw/main/secrets.h
+components/esp-wake/fw/build/
+components/esp-wake/fw/sdkconfig
+components/esp-wake/fw/sdkconfig.old
+components/esp-wake/fw/dependencies.lock
+components/esp-wake/wifi.env
+components/esp-wake/device.env

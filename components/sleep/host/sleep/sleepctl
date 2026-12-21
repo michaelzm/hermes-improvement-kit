@@ -46,6 +46,10 @@ def status():
     print(f"model: {m['state']}  last use {m['last_use']}  last start {m['last_start_s']} s  {m['fail'] or ''}")
     print(f"last activity: {s['last_activity']['what']} at {s['last_activity']['at']}")
     print(f"last 24 h: {s['last_24h']['sleeps']} sleeps, {s['last_24h']['asleep_h']} h asleep")
+    e = s.get("esp")
+    print("ESP wake listener: " + ("not reachable / not configured" if not e else
+          f"{'connected to Signal' if e.get('connected') else 'NOT connected'}, wake calls {e.get('wol_count')}, "
+          f"wifi {e.get('rssi')} dBm, up {e.get('uptime_s', 0) // 60} min" + (f", error: {e['last_error']}" if e.get('last_error') else "")))
     if s["upcoming"]:
         print("upcoming wakes (besides polling):")
         for e in s["upcoming"][:10]:
@@ -87,7 +91,8 @@ def main():
             if h["wake"] > now - 86400:
                 f = lambda t: datetime.fromtimestamp(t).strftime("%a %H:%M:%S")
                 print(f"{f(h['sleep'])} -> {f(h['wake'])}  {(h['wake'] - h['sleep']) / 60:5.1f} min"
-                      + ("  (woken from outside)" if h.get("external") else ""))
+                      + ("  (woken from outside)" if h.get("external") else "")
+                      + ("  (Signal message via ESP)" if h.get("esp") else ""))
     elif cmd == "log":
         os.execvp("journalctl", ["journalctl", "--user", "-u", "hermes-sleepd", "-n", a[1] if len(a) > 1 else "60",
                                  "--no-pager", "-o", "cat"])

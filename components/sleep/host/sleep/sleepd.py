@@ -65,6 +65,10 @@ DEFAULTS = {
     "matter_guard": True,           # restart matter-server when a thermostat stays unavailable
     "matter_guard_min": 15,
     "climates": ["climate.heizung_buro", "climate.heizung_wohnzimmer", "climate.heizung_bad"],
+    # ESP32 wake listener (~/esp-wake): a linked Signal device that sends WoL when a message arrives. While it is
+    # healthy the timer is only a fallback.
+    "esp_url": "",
+    "poll_day_esp_min": 15, "poll_night_esp_min": 60,
 }
 
 HOP = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailers",
@@ -833,11 +837,37 @@ def busy_reasons(now: float, quick: bool = False) -> list:
     return r
 
 
+ESP = {"t": 0.0, "status": None}
+
+
+def esp_status(max_age: float = 60):
+    """The ESP wake listener's /status, cached; None if not configured or unreachable."""
+    if not CFG["esp_url"]:
+        return None
+    if time.time() - ESP["t"] > max_age:
+        try:
+            with urllib.request.urlopen(CFG["esp_url"], timeout=3) as r:
+                ESP["status"] = json.load(r)
+        except Exception:  # noqa: BLE001
+            ESP["status"] = None
+        ESP["t"] = time.time()
+    return ESP["status"]
+
+
+def esp_healthy() -> bool:
+    s = esp_status()
+    return bool(s and s.get("connected") and 0 <= s.get("last_rx_s", 999) < 120)
+
+
 def plan_wake(now: float, fresh: bool = False):
     """Next wake: the poll interval for this time of day, the next day start, or an event (minus lead)."""
     t = datetime.fromtimestamp(now)
-    poll = (CFG["poll_day_min"] if is_day(t) else CFG["poll_night_min"]) * 60
-    cands = [(now + poll, "poll (day)" if is_day(t) else "poll (night)")]
+    esp = esp_healthy()
+    if esp:
+        poll = (CFG["poll_day_esp_min"] if is_day(t) else CFG["poll_night_esp_min"]) * 60
+    else:
+        poll = (CFG["poll_day_min"] if is_day(t) else CFG["poll_night_min"]) * 60
+    cands = [(now + poll, ("fallback poll, ESP listens" if esp else "poll") + (" (day)" if is_day(t) else " (night)"))]
     if not is_day(t):
         h, m = hm(CFG["day_start"])
         ds = t.replace(hour=h, minute=m, second=0, microsecond=0)
@@ -877,6 +907,7 @@ class Status:
             "settings": {k: CFG[k] for k in ("day_start", "day_end", "poll_day_min", "poll_night_min",
                                              "idle_day_min", "idle_night_min")},
             "last_24h": {"sleeps": len(hist), "asleep_h": round(asleep / 3600, 1)},
+            "esp": esp_status(),
             "notes": self.notes[-10:],
         }
 
@@ -909,12 +940,23 @@ def publish_status():
 def after_wake(slept_from: float, planned: float, offset_gain: float):
     now = time.time()
     external = planned and now < planned - 60
+    via_esp = False
+    if external and CFG["esp_url"]:
+        for _ in range(8):                         # the network needs a few seconds after resume
+            s = esp_status(max_age=0)
+            if s is not None:
+                via_esp = 0 <= s.get("last_wol_s", -1) <= 120 and s.get("last_urgent_s", -1) >= 0
+                break
+            time.sleep(1)
+    log(f"woke after {offset_gain / 60:.1f} min" + (" (Signal message via ESP)" if via_esp else
+                                                    " (EXTERNAL wake: WoL/power button?)" if external else ""))
     with open(BASE / "history.jsonl", "a") as f:
         f.write(json.dumps({"sleep": round(slept_from), "wake": round(now), "planned": round(planned),
-                            "external": bool(external)}) + "\n")
-    log(f"woke after {offset_gain / 60:.1f} min" + (" (EXTERNAL wake: WoL/power button?)" if external else ""))
+                            "external": bool(external and not via_esp), "esp": via_esp}) + "\n")
     WAKE.awake_since = now
-    if external:
+    if via_esp:
+        WAKE.hold_until, WAKE.hold_why = now + CFG["min_awake_s"] + 30, "woken by the ESP: Signal message"
+    elif external:
         WAKE.hold_until, WAKE.hold_why = now + CFG["external_wake_min"] * 60, "woken from outside"
     else:
         WAKE.hold_until, WAKE.hold_why = now + CFG["min_awake_s"], "timer wake: reading Signal"

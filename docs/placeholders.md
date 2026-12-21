@@ -29,3 +29,5 @@ User-facing texts (Signal notices, approval cards) are German. Translate them in
 | `<LAN_INTERFACE>` | Host network interface (Home Assistant Matter, Thread route fix) | `enp3s0` |
 | `<BROWSER_VIEWER_URL>` | URL the owner opens for the shared browser viewer | `https://localhost:3001` |
 | `<SMS-CODE>`, `<PIN>` | Typed by the owner during Signal registration; never stored | |
+| `<LAN_DOMAIN>` | Local DNS domain of the router (DHCP host names resolve as `<host>.<LAN_DOMAIN>`) | `fritz.box`, `lan` |
+| `<WIFI_SSID>` / `<WIFI_PASSWORD>` | Wi-Fi the ESP32 wake listener joins (`components/esp-wake/wifi.env`, never committed) | — |

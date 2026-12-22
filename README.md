@@ -53,6 +53,7 @@ Measured in December 2026 on the [reference machine](docs/reference-machine.md) 
 | Area | Change | Result |
 |---|---|---|
 | **Inference speed** | vLLM-based server → [ninfer-all](components/inference-ninfer), Qwen4-35B-A3B UD-IQ4_XS | context 131k → **262k**, MTP speculative decoding *and* vision together, German prose 142–170 → **208–231 tok/s**, tool calls 203 → **448 tok/s** |
+| **Second model** | [Muse Glimmer 1.5](components/inference-ninfer/bench/RESULTS.md) (dense 30B) next to Qwen4, switched with one command; a [fixed benchmark](components/inference-ninfer/bench/suite) of real assistant jobs for every later model | Muse: better German (26 of 40 blind votes), websites 20/20 vs 16/20; Qwen4: 2–5 times as fast; both find **16 of 16 facts at 200k tokens** |
 | **Long chats** | chat template with `preserve_thinking` off | old reasoning no longer re-sent: a 52k prompt lost ~14k tokens; the "runaway repetition loop" cut-offs stopped |
 | **Memory recall** | [Hindsight](components/memory-hindsight)'s CPU reranker → Qwen4 query rewrite + one search (top 50) + Qwen4 pick (≤ 20) | **6–9 s → 0.7–1.3 s**, no more timeouts; ~100 injected memories → ≤ 20 relevant ones; the memory with the answer ranked first for 36 of 48 test questions, in the top 5 for 42 |
 | **Embeddings** | Qwen3-Embedding-0.6B → harrier-oss-v1-0.6b on the CPU | MTEB multilingual 64.3 → **69.0**, one model shared by memory and archive |
@@ -60,6 +61,7 @@ Measured in December 2026 on the [reference machine](docs/reference-machine.md) 
 | **Idle power** | [sleep controller](components/sleep) + [ESP32 wake listener](components/esp-wake) | box suspended whenever idle; a Signal message wakes it in **~4 s**, answer in ~75 s including a cold model load |
 | **Safety** | host-side approvals over Signal reactions | sending mail and shop checkout only after the owner's 👍; the agent cannot approve itself |
 | **Paper archive** | photos over Signal → stack splitting → PaddleOCR + Qwen4 check → Paperless-ngx | 42 photos → 20–21 documents; uncertain pages tagged for review instead of filed wrong |
+| **Home library** | [BookHawk](https://github.com/michaelzm/bookhawk): box detectors (YOLO + SAM) → Qwen4 reading full-resolution shelf pieces, matched letter by letter against library catalogues | 316 spines on four phone photos: **255 right, 0 wrong**, 54 turned into a question by picture instead of a guess, 7 unreadable for a human too; 2–5 min a photo; "do I own anything by X?" answered in ~13 s; the whole library as one file for the phone |
 
 ## Components
 
@@ -81,6 +83,7 @@ Measured in December 2026 on the [reference machine](docs/reference-machine.md) 
 | [`claude-relay`](components/claude-relay) | Optional: drive Claude Code on the server from Signal | signal |
 | [`sleep`](components/sleep) | **Save power**: suspend when idle, timed wakes for cron jobs and smart-home triggers, model loaded on demand, agent can schedule its own wakes | inference, signal |
 | [`esp-wake`](components/esp-wake) | Optional: an **ESP32 as a linked Signal device** that wakes the sleeping server by Wake-on-LAN within seconds; OLED status display | sleep, ESP32 |
+| [`bookhawk`](components/bookhawk) | Optional: **manage your books by chat** ([own repository](https://github.com/michaelzm/bookhawk)): shelf photos → confirmed library, "do I own …?", loans, reading status, wishlist, the whole library as one HTML file on the phone | inference, signal, hermes-core |
 
 ## How it fits together
 
@@ -125,7 +128,7 @@ then install the matching components in order, run each Verify section and show 
 
 Fresh machine install order: `host` → `inference-ninfer` → `embeddings` → `signal` → `hermes-core` →
 `memory-hindsight` → `tts` → `approvals-freigabe` → `mail`, `browser` → `archive-paperless` → `home-assistant`
-→ `backup` → `claude-relay` → `sleep` → `esp-wake`.
+→ `backup` → `claude-relay` → `sleep` → `esp-wake` → `bookhawk`.
 
 ## FAQ
 
@@ -162,6 +165,11 @@ on Signal and acts only after the owner's 👍 ([approvals-freigabe](components/
 [sleep](components/sleep) suspends the box when idle, wakes it on a timer and before scheduled jobs, and loads
 the model only on demand. [esp-wake](components/esp-wake) adds an ESP32 registered as a linked Signal device
 that sends Wake-on-LAN the moment a message arrives.
+
+**Can a local vision model catalogue my bookshelf?**
+Yes, but not through a book detector: on dense shelves box detectors (YOLO, YOLOE) merge or halve thin spines.
+[BookHawk](https://github.com/michaelzm/bookhawk) lets Qwen4 read full-resolution pieces of each shelf row and matches the visible letters
+against library catalogues (DNB, Open Library), so nothing is invented; unclear spines are asked back as a picture in the chat.
 
 **Can I use this with Telegram, Discord or a cloud model?**
 Most components are independent of the chat app and the model (memory, approvals' host-side pattern, archive,

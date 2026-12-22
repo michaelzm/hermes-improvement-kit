@@ -147,6 +147,43 @@ async def hold_for_model(source: str) -> None:
         log.info("model ready after %.0f s, passing the message on", time.time() - t0)
 
 
+BOOKHAWK = os.environ.get("BOOKHAWK_API", "http://host.docker.internal:8101").rstrip("/")
+
+
+BOOKHAWK_CMDS = {"/books", "/buchan", "/buchaus", "/buchabbruch", "/buchmehr", "/buchliste"}
+
+
+async def bookhawk_handles(block: bytes) -> bool:
+    """Messages the Hermes plugin "bookhawk" answers without a turn of the assistant: its commands, shelf photos during
+    an open session, quote replies to BookHawk's messages about a book. Not held: commands and photos need no model, and
+    for replies BookHawk itself waits for the model gate. BookHawk down -> False (hold as usual)."""
+    if not BOOKHAWK:
+        return False
+    for line in block.decode("utf-8", "replace").splitlines():
+        if not line.startswith("data:"):
+            continue
+        try:
+            dm = ((json.loads(line[5:]) or {}).get("envelope") or {}).get("dataMessage") or {}
+        except ValueError:
+            return False
+        text = " ".join(str(dm.get("message") or "").lower().split())
+        if text in BOOKHAWK_CMDS or text.split(" ")[0] in BOOKHAWK_CMDS:
+            return True
+        q = (dm.get("quote") or {}).get("id")
+        try:
+            async with ClientSession() as s:
+                if q:
+                    async with s.get(f"{BOOKHAWK}/api/question/{int(q)}", timeout=ClientTimeout(total=2)) as r:
+                        return r.status == 200
+                if dm.get("attachments"):
+                    async with s.get(f"{BOOKHAWK}/api/state", timeout=ClientTimeout(total=2)) as r:
+                        return r.status == 200 and bool((await r.json()).get("open"))
+        except Exception:  # noqa: BLE001
+            return False
+        return False
+    return False
+
+
 def needs_model(block: bytes) -> str | None:
     """Sender of a real incoming message in this SSE event block, else None."""
     for line in block.decode("utf-8", "replace").splitlines():
@@ -181,7 +218,7 @@ async def passthrough(request: web.Request) -> web.StreamResponse:
                 while b"\n\n" in buf:
                     block, buf = buf.split(b"\n\n", 1)
                     src = needs_model(block)
-                    if src is not None:
+                    if src is not None and not await bookhawk_handles(block):
                         await hold_for_model(src)
                     await resp.write(block + b"\n\n")
             await resp.write_eof()

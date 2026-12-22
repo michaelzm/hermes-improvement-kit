@@ -4,6 +4,8 @@
   <anything>    goes to Claude Code; the answer comes back on Signal (photos/files are saved and passed as paths)
   /claudestopp  abort the current run (the session stays open)
   /claudeaus    end the session
+  /c <text>     goes to the Claude session that is already open in a terminal on this machine (see listen.py), if one
+                listens; so does a reply that quotes one of its messages ("🤖 Claude ..."). The Hermes agent stays available meanwhile.
 It reads the owner's messages directly from the signal-cli event stream (sender authenticated by Signal) and answers
 through signal-cli itself - the Hermes agent is not involved and cannot inject anything: messages from other numbers,
 including the agent's own, are ignored. Claude Code runs in permission mode "auto" with prompts answered by nobody,
@@ -21,6 +23,7 @@ IDLE_H = float(os.environ.get("IDLE_HOURS", "3"))
 RUN_TIMEOUT = int(os.environ.get("RUN_TIMEOUT_MIN", "45")) * 60
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATE, INBOX = os.path.join(HERE, "state.json"), os.path.join(HERE, "inbox")
+TERMINAL, ALIVE = os.path.join(HERE, "terminal.jsonl"), os.path.join(HERE, "terminal.alive")   # inbox and heartbeat of listen.py
 CHUNK = 1800
 ON = {"/claudean", "claudean", "/claude an", "claude an"}
 OFF = {"/claudeaus", "claudeaus", "/claude aus", "claude aus"}
@@ -136,9 +139,42 @@ def fetch_attachments(dm: dict) -> list[str]:
     return paths
 
 
+def terminal_listens() -> bool:
+    try:
+        return time.time() - os.path.getmtime(ALIVE) < 90
+    except OSError:
+        return False
+
+
+def to_terminal(dm: dict, text: str) -> None:
+    """Hand the message to the open terminal session: one JSON line in its inbox."""
+    if not terminal_listens():
+        return say("🤖 Gerade hört keine Claude-Sitzung zu. Deine Nachricht ist gespeichert und wird gelesen, sobald wieder eine läuft."
+                   if queue_line(dm, text) else "⚠️ Die Nachricht konnte ich nicht speichern.")
+    ok = queue_line(dm, text)
+    rpc("sendReaction", {"recipient": [OWNER], "emoji": "👀" if ok else "⚠️", "targetAuthor": OWNER, "targetTimestamp": dm.get("timestamp")}, timeout=10)
+
+
+def queue_line(dm: dict, text: str) -> bool:
+    row = {"at": time.strftime("%Y-%m-%d %H:%M:%S"), "text": text, "files": fetch_attachments(dm), "quoted": ((dm.get("quote") or {}).get("text") or "")[:300]}
+    try:
+        with _lock, open(os.open(TERMINAL, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600), "a", encoding="utf-8") as f:
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+        return True
+    except OSError as e:
+        log.warning("terminal inbox: %s", e)
+        return False
+
+
 def handle(dm: dict) -> None:
     text = (dm.get("message") or "").strip()
     low = " ".join(text.lower().split())
+    if low not in ON | OFF | STOP and (low.split(" ")[0] in ("/c", "/claude") or
+                                       ((dm.get("quote") or {}).get("text") or "").lstrip().startswith("🤖 Claude")):
+        first = text.split(None, 1)
+        if first and first[0].lower() in ("/c", "/claude"):
+            text = first[1] if len(first) > 1 else ""
+        return to_terminal(dm, text)
     if (dm.get("quote") or {}).get("text", "").lstrip().startswith("🔐 Freigabe"):
         return                                                   # approvals belong to the Freigabe service
     with _lock:
@@ -212,7 +248,7 @@ def idle_watch() -> None:
 
 class Status(BaseHTTPRequestHandler):
     def do_GET(self):
-        b = json.dumps({"active": bool(load().get("active")), "busy": _proc is not None}).encode()
+        b = json.dumps({"active": bool(load().get("active")), "busy": _proc is not None, "terminal": terminal_listens()}).encode()
         self.send_response(200 if self.path == "/status" else 404); self.send_header("Content-Type", "application/json")
         self.end_headers(); self.wfile.write(b if self.path == "/status" else b"{}")
 

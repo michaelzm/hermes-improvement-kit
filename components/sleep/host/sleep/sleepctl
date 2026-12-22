@@ -86,8 +86,11 @@ def main():
         print("test sleep requested; the controller suspends within ~10 s")
     elif cmd == "history":
         now = time.time()
-        for line in (BASE / "history.jsonl").read_text().splitlines()[-200:]:
-            h = json.loads(line)
+        for line in (BASE / "history.jsonl").read_text(errors="replace").splitlines()[-200:]:
+            try:
+                h = json.loads(line)
+            except ValueError:
+                continue                     # a line cut off by a crash/power loss
             if h["wake"] > now - 86400:
                 f = lambda t: datetime.fromtimestamp(t).strftime("%a %H:%M:%S")
                 print(f"{f(h['sleep'])} -> {f(h['wake'])}  {(h['wake'] - h['sleep']) / 60:5.1f} min"

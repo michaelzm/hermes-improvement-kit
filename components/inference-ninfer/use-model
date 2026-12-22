@@ -1,0 +1,40 @@
+#!/bin/bash
+# Switches the local model: use-model muse | use-model qwen4 | use-model (shows the active one).
+# Both stay on disk; only one fits on the GPU. Clients keep using http://127.0.0.1:8000/v1 with any model name: the gate
+# of the sleep controller (~/sleep) sends their requests to the active model and loads it on demand.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")"
+cfg="$HOME/sleep/config.json"
+active() { curl -s -m 5 http://127.0.0.1:8000/gate/model; echo; }
+case "${1:-}" in
+  muse|muse-glimmer-1.5) id=muse-glimmer-1.5; svc=muse; other=ninfer-qwen4; ctx=262144; effort=low;;
+  qwen|qwen4) id=qwen4; svc=ninfer; other=ninfer-muse; ctx=262144; effort=high;;
+  "") active; exit 0;;
+  *) echo "usage: use-model [qwen4|muse]" >&2; exit 2;;
+esac
+docker ps --format '{{.Names}}' | grep -qx qwen4-qwen4-1 && { echo "HyperQwen is running: first ~/ninfer-all/use-ninfer" >&2; exit 1; }
+start=$(date +%s)
+docker compose --profile muse create "$svc" ngram-lock 2>&1 | grep -v -i "running\|created" || true
+systemctl --user stop hermes-sleepd                      # no request may start the old model again meanwhile
+docker stop -t 30 "$other" >/dev/null 2>&1 || true
+if [ "$svc" = muse ]; then docker stop -t 5 ninfer-ngram-lock >/dev/null 2>&1 || true   # frees 11 GB of RAM
+else docker start ninfer-ngram-lock >/dev/null; fi
+python3 - "$cfg" "$id" <<'PY'
+import json, os, sys
+p, model = sys.argv[1:]
+d = json.load(open(p)); d["model"] = model
+open(p + ".tmp", "w").write(json.dumps(d, indent=1) + "\n"); os.replace(p + ".tmp", p)
+PY
+rm -f "$HOME/sleep/models-cache.json"
+systemctl --user start hermes-sleepd
+until curl -s -m 3 -o /dev/null http://127.0.0.1:8000/gate/model; do sleep 1; done
+curl -s -m 320 "http://127.0.0.1:8000/gate/ready?wait=300" | grep -q '"ready": true' || { echo "$id did not start: docker logs ninfer-${svc/ninfer/qwen4}" >&2; exit 1; }
+echo "$id ready after $(( $(date +%s) - start ))s"
+if [ "${2:-}" != --no-hermes ]; then
+  docker exec -u hermes hermes hermes config set model.context_length "$ctx" >/dev/null
+  # Muse writes slowly: with little thinking it solved most jobs in the benchmark and took half the time (bench/RESULTS.md)
+  docker exec -u hermes hermes hermes config set agent.reasoning_effort "$effort" >/dev/null 2>&1
+  docker restart hermes >/dev/null
+  echo "Hermes: context $ctx, thinking $effort, restarted"
+fi
+active

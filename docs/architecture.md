@@ -47,6 +47,8 @@ and nothing is exposed to the LAN unless a README says so.
 | 8097 | Signal voice proxy (Hermes' `SIGNAL_HTTP_URL`) | signal | 127.0.0.1, 172.17.0.1 |
 | 8098 | Freigabe (approval service) | approvals-freigabe | 127.0.0.1, 172.17.0.1 |
 | 8099 | Claude relay status (read-only) | claude-relay | 127.0.0.1, 172.17.0.1 |
+| 8100 | BookHawk web UI (read-only) | bookhawk | LAN (no login: home network only) |
+| 8101 | BookHawk API (sessions, photos, search) | bookhawk | 127.0.0.1, 172.17.0.1 |
 | 8123 | Home Assistant (host network) | home-assistant | LAN |
 | 8888 | SearXNG (Hermes web search) | host | 127.0.0.1, 172.17.0.1 |
 | 8893 | Hindsight API | memory-hindsight | 127.0.0.1, 172.17.0.1 |

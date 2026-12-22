@@ -23,6 +23,7 @@ echo "$patterns" | while IFS='|' read -r label rx; do
     [ -z "$label" ] && continue
     grep -rnIE --exclude-dir=.git --exclude=privacy-scan.sh -e "$rx" "$target" 2>/dev/null \
         | grep -v 'privacy-ok' | grep -vE 'noreply@anthropic\.com|@example\.(com|org)' \
+        | { if [ "$label" = email ]; then grep -vE '@[A-Za-z0-9.-]+\.example\b'; else cat; fi; } \
         | sed "s/^/[$label] /"
 done | tee /tmp/privacy-scan.$$ 
 if [ -s /tmp/privacy-scan.$$ ]; then found=1; fi

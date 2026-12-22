@@ -47,7 +47,10 @@ DEFAULTS = {
     "event_hold_s": 240,            # and stay at least this long after it
     "min_sleep_s": 150,             # don't suspend for less than this
     "model_idle_unload_min": 15,
-    "model_container": "ninfer-qwen4",
+    # one model at a time (each fills the GPU); "model" picks it, ~/ninfer-all/use-model switches. Clients may keep
+    # asking for "qwen4": the gate puts the active model's id into their requests.
+    "model": "qwen4",
+    "models": {"qwen4": "ninfer-qwen4", "muse-glimmer-1.5": "ninfer-muse"},
     "model_start_timeout_s": 300,
     "backend": "127.0.0.1:8010",
     "listen": ["127.0.0.1:8000", "172.17.0.1:8000"],
@@ -89,6 +92,10 @@ def load_cfg() -> dict:
         pass
     except Exception as e:  # noqa: BLE001
         log("config.json unreadable, using defaults:", e)
+    if cfg["model"] not in cfg["models"]:
+        log(f"unknown model {cfg['model']!r} in config.json, using qwen4")
+        cfg["model"] = "qwen4"
+    cfg["model_container"] = cfg["models"][cfg["model"]]
     return cfg
 
 
@@ -389,7 +396,21 @@ class Gate(http.server.BaseHTTPRequestHandler):
 
     _sent = False
 
+    @staticmethod
+    def for_active_model(body: bytes) -> bytes:
+        """The server only accepts its own model id; whatever name the client sent is replaced by the active one."""
+        try:
+            d = json.loads(body)
+            if isinstance(d, dict) and d.get("model") not in (None, "", CFG["model"]):
+                d["model"] = CFG["model"]
+                return json.dumps(d, ensure_ascii=False).encode()
+        except (ValueError, UnicodeError):
+            pass
+        return body
+
     def proxy(self, body: bytes):
+        if body and self.command == "POST":
+            body = self.for_active_model(body)
         host, port = CFG["backend"].rsplit(":", 1)
         conn = http.client.HTTPConnection(host, int(port), timeout=1800)
         headers = {k: v for k, v in self.headers.items() if k.lower() not in HOP}
@@ -432,7 +453,7 @@ class Gate(http.server.BaseHTTPRequestHandler):
     def gate_api(self, path: str):
         u = urllib.parse.urlparse(path)
         if u.path == "/gate/model":                      # cheap: is the model loaded right now?
-            return self._json(200, {"state": MODEL.state, "hold": GATE_HOLD.is_set()})
+            return self._json(200, {"state": MODEL.state, "hold": GATE_HOLD.is_set(), "model": CFG["model"]})
         if u.path == "/gate/status":
             return self._json(200, STATUS.snapshot())
         if u.path == "/gate/ready":                      # block until the model is up (used by qwen_pick)
@@ -801,6 +822,21 @@ def override() -> dict:
     return read_json(BASE / "override.json", {})
 
 
+def app_holds(now: float) -> list:
+    """~/sleep/holds/*.json from local apps (e.g. BookHawk while it reads photos): {"until": ts, "why": text},
+    at most 12 h ahead; files of finished holds are ignored."""
+    out = []
+    for f in sorted((BASE / "holds").glob("*.json")):
+        h = read_json(f, {})
+        try:
+            until = min(float(h.get("until", 0)), now + 12 * 3600)
+        except (TypeError, ValueError, AttributeError):
+            continue
+        if until > now:
+            out.append(f"{str(h.get('why') or f.stem)[:80]} (until {fmt(until)})")
+    return out
+
+
 def busy_reasons(now: float, quick: bool = False) -> list:
     r = []
     ov = override()
@@ -825,6 +861,7 @@ def busy_reasons(now: float, quick: bool = False) -> list:
     nr = nemo_requests(now)
     if nr["stay_until"] > now:
         r.append(f"Nemo stays awake until {fmt(nr['stay_until'])}: {nr['stay_reason']}")
+    r += app_holds(now)
     if quick:
         return r
     for check in (ssh_busy, desktop_busy, relay_busy, units_busy, inhibitors_busy, CPU.busy):

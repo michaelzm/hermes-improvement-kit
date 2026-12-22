@@ -15,7 +15,7 @@
 #                                              the vision tower on the previous server
 #   --chat-template chat_template.jinja        the model's own template with preserve_thinking defaulting to false
 #                                              (made by extract_chat_template.py; the stored template defaults to true)
-# RAM (31 GB host): --host-cache-mib 2048 (prompt cache, default 8 GiB), media caches 256+512 MiB (default 1+2 GiB):
+# RAM (31 GB host): --host-cache-mib 4096 (prompt cache, default 8 GiB), media caches 256+512 MiB (default 1+2 GiB):
 # with the defaults the container took 26 GiB and the host swapped. Fixed cost: 5.8 GiB pinned sparse-attention KV
 # (2 requests x 262k; --kv-capacity does not shrink it). Container ~9.6 GiB + locked n-gram table 10.7 GiB.
 # Model UD-IQ4_XS (20.15 GiB) + 4-bit IQ4_NL n-gram table (10.73 GiB), read through the page cache
@@ -23,8 +23,9 @@
 # Flags must be written "--flag value": "--flag=value" is rejected as an unknown argument (restart loop).
 services:
   ninfer:
-    # ghcr.io/iamwavecut/ninfer-all:cuda13.4 at revision 18873a8e0079 (the tested build), pinned by digest
-    image: ghcr.io/iamwavecut/ninfer-all@sha256:045eff0bc5fc3e29ec062a386033ae6c902768dc8d222e111c17f28e45667d14
+    # ghcr.io/iamwavecut/ninfer-all:cuda13.4 at revision 5ee8ce9e6f4b (release 2026-12-24.5, the tested build), pinned by
+    # digest. The build tested before: @sha256:045eff0bc5fc3e29ec062a386033ae6c902768dc8d222e111c17f28e45667d14
+    image: ghcr.io/iamwavecut/ninfer-all@sha256:e1735eb58bd1ca0c2780e16eab927522f1c0de7156c9fe467ca9f816df58cf5e
     container_name: ninfer-qwen4
     command:
       - serve
@@ -47,7 +48,7 @@ services:
       - --max-context
       - "262144"
       - --host-cache-mib
-      - "2048"
+      - "4096"                              # with 2048 a chat above ~150k tokens was read again for every answer (40 s instead of 0.7 s)
       - --media-cache-mib
       - "256"
       - --media-live-mib
@@ -75,6 +76,51 @@ services:
     volumes:
       - ./models:/models:ro
       - ./chat_template.jinja:/config/chat_template.jinja:ro
+      - ninfer-cache:/cache
+    ulimits:
+      memlock: -1
+    deploy:
+      resources:
+        reservations:
+          devices: [{driver: nvidia, count: all, capabilities: [gpu]}]
+    restart: unless-stopped
+    logging:
+      options: {max-size: "50m", max-file: "3"}
+
+  muse:                                     # Muse Glimmer 1.5 30B (Meta, dense) as the alternative to Qwen4; never both at once:
+    image: ghcr.io/iamwavecut/ninfer-all@sha256:e1735eb58bd1ca0c2780e16eab927522f1c0de7156c9fe467ca9f816df58cf5e   # same host port on purpose. Switch with ~/ninfer-all/use-model muse | qwen4
+    container_name: ninfer-muse
+    profiles: ["muse"]                      # "docker compose up" alone never starts it
+    command:
+      - serve
+      - /models/Muse-Glimmer-1.5-30B-NVFP4-ninferall-v4.ninfer
+      - --host
+      - "0.0.0.0"
+      - --port
+      - "8000"
+      - --model-id
+      - "muse-glimmer-1.5"
+      - --no-webui
+      - --max-concurrency
+      - "2"
+      - --max-context
+      - "262144"                            # the model itself can do 1,048,576; this is what fits twice beside the weights
+      - --kv-dtype
+      - "int8"                              # 6.7 KiB a token instead of 13: two full contexts fit beside the weights
+      - --vision
+      - --vision-residency
+      - "overlay"
+      - --vision-max-merged
+      - "1344"                              # ~1 MP per image (28x28 px per position), as for Qwen4
+      - --temperature
+      - "0.3"                               # the release's 1.0 let English words and odd compounds into German text (bench/RESULTS.md)
+      - --structured-output
+      - --host-cache-mib
+      - "8192"                              # prompts are read ~6x slower than by Qwen4: keep more of them (no n-gram table in RAM here)
+    ports:
+      - "127.0.0.1:8010:8000"
+    volumes:
+      - ./models:/models:ro
       - ninfer-cache:/cache
     ulimits:
       memlock: -1

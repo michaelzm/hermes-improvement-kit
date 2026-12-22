@@ -36,13 +36,15 @@ Read this file, then only the component READMEs you need. Each component README 
 | `components/claude-relay` | Optional: talk to Claude Code on the box from Signal (`/claudean`, `/claudeaus`) | signal |
 | `components/sleep` | Suspend when idle, timer wakes (5 min day / 30 min night + cron jobs + HA time triggers), model loaded on demand through a gate on :8000; agent tool `wachplan` | inference-ninfer, signal, hermes-core |
 | `components/esp-wake` | Optional: ESP32 as a linked Signal device that wakes the sleeping box by Wake-on-LAN within seconds of a message; OLED status | sleep, an ESP32 |
+| `components/bookhawk` | Optional: home library from shelf photos (own repository michaelzm/bookhawk, plugin `bookhawk`: tool `books`, command `/books`), LAN web UI, HTML export | inference, signal, hermes-core |
 
 ## Install order (fresh machine)
 
 1. `host` → 2. `inference-ninfer` → 3. `embeddings` → 4. `signal` → 5. `hermes-core` →
 6. `memory-hindsight` → 7. `tts` → 8. `approvals-freigabe` → 9. `mail`, `browser` →
 10. `archive-paperless` → 11. `home-assistant` → 12. `backup` → 13. `claude-relay` (optional) →
-14. `sleep` (optional, last: it moves the model behind its gate; needs `sudo` once) → 15. `esp-wake` (optional).
+14. `sleep` (optional, last: it moves the model behind its gate; needs `sudo` once) → 15. `esp-wake` (optional) →
+16. `bookhawk` (optional).
 
 Install folders differ from component names, because scripts and units refer to them. Each component
 README's "Files" table gives the exact target. Usual targets: `inference-ninfer` → `~/ninfer-all`,

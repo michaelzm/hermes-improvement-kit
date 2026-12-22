@@ -1,7 +1,8 @@
 """While the owner runs a Claude Code session over Signal (/claudean ... /claudeaus), the agent must not answer.
 
 The relay (~/claude-relay on the host, systemd user service) reads and answers those messages itself. This hook only
-drops them on the agent's side: the commands always, everything else from the owner's DM while the relay reports active.
+drops them on the agent's side: the commands always ("/c ..." and replies to "🤖 Claude" messages too: they belong to a Claude
+session in a terminal), everything else from the owner's DM while the relay reports active.
 """
 import json, time, urllib.request
 
@@ -29,6 +30,8 @@ def on_dispatch(event=None, **_):
         low = " ".join((event.text or "").lower().split())
         if low in CMDS:
             return {"action": "skip", "reason": "claude relay command"}
+        if low.split(" ")[0] in ("/c", "/claude") or (getattr(event, "reply_to_text", None) or "").lstrip().startswith("🤖 Claude"):
+            return {"action": "skip", "reason": "for the Claude session in the terminal"}
         if relay_active():
             return {"action": "skip", "reason": "claude relay session active"}
     except Exception:  # noqa: BLE001

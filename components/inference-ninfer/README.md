@@ -1,7 +1,8 @@
 # inference-ninfer
 
 > Qwen4-35B-A3B on a single RTX 3090 via ninfer-all: 262k context, MTP drafting and image input at the same
-> time, an OpenAI-compatible API on :8000 for Hermes and every helper service.
+> time, an OpenAI-compatible API on :8000 for Hermes and every helper service. Optional second model:
+> Muse Glimmer 1.5, switched with one command, with a benchmark that measures time per finished job.
 
 ## Why
 Hermes, Hindsight (memory), Paperless AI and the document reader all use one local model, `qwen4`. ninfer-all
@@ -48,8 +49,11 @@ host swapped; the `--host-cache-mib` / `--media-*-mib` flags in `compose.yaml` f
 | `ngram_lock.py` | `$HOME/ninfer-all/ngram_lock.py` | mlock sidecar: unlocks below 1 GiB MemAvailable, re-locks after 10 min with 3 GiB headroom |
 | `download.sh` | `$HOME/ninfer-all/download.sh` | model (UD-IQ4_XS, 20.15 GiB) + 4-bit n-gram table (10.73 GiB) from Hugging Face, sha256-checked |
 | `use-ninfer`, `use-hyperqwen` | `$HOME/ninfer-all/` | start/switch servers; set Hermes' `model.context_length`; restart Hermes |
+| `use-model` | `$HOME/ninfer-all/use-model` | `use-model muse`, `use-model qwen4`: switches the loaded model, Hermes' context and its thinking level (needs `components/sleep`) |
+| `download-muse.sh` | `$HOME/ninfer-all/download-muse.sh` | optional: Muse Glimmer 1.5 for ninfer, sha256-checked |
 | `bench/bench.py`, `bench/make_image.py`, `bench/rechnung.*` | `$HOME/ninfer-all/bench/` | same requests against any server on :8000; synthetic invoice (no real data) |
-| `bench/RESULTS.md` | — | measured numbers |
+| `bench/suite/` | `$HOME/ninfer-all/bench/suite/` | model comparison: speed, tools, whole agent jobs, code, reasoning, documents, long context, German; every answer is checked |
+| `bench/RESULTS.md` | — | measured numbers, Qwen4 against Muse |
 | `watchdog/qwen4-watchdog.sh` | `$HOME/ninfer-all/watchdog/` | restarts a dead engine (max 3/h), writes an event for Hermes |
 | `watchdog/qwen4-watchdog.service`, `.timer` | `$HOME/.config/systemd/user/` | every 2 min, first run 10 min after boot |
 | `watchdog/qwen4_watch.py` | `$HOME/.hermes/scripts/qwen4_watch.py` | Hermes cron script (no LLM): tells the owner on Signal, in German |
@@ -61,10 +65,10 @@ No secrets: the API is unauthenticated and bound to `127.0.0.1` and the Docker b
 ```bash
 # 1. files (run from this folder, components/inference-ninfer)
 mkdir -p ~/ninfer-all/models ~/ninfer-all/bench ~/ninfer-all/watchdog
-cp compose.yaml chat_template.jinja extract_chat_template.py ngram_lock.py download.sh use-ninfer use-hyperqwen ~/ninfer-all/
-cp bench/bench.py bench/make_image.py bench/rechnung.txt bench/rechnung.png ~/ninfer-all/bench/
+cp compose.yaml chat_template.jinja extract_chat_template.py ngram_lock.py download.sh download-muse.sh use-ninfer use-hyperqwen use-model ~/ninfer-all/
+cp -r bench/bench.py bench/make_image.py bench/rechnung.txt bench/rechnung.png bench/suite ~/ninfer-all/bench/
 cp watchdog/qwen4-watchdog.sh ~/ninfer-all/watchdog/
-chmod +x ~/ninfer-all/{download.sh,use-ninfer,use-hyperqwen} ~/ninfer-all/watchdog/qwen4-watchdog.sh
+chmod +x ~/ninfer-all/{download.sh,download-muse.sh,use-ninfer,use-hyperqwen,use-model} ~/ninfer-all/watchdog/qwen4-watchdog.sh
 
 # 2. model files (33 GB, resumable; ends with "OK" twice from sha256sum)
 ~/ninfer-all/download.sh
@@ -88,6 +92,29 @@ docker exec -u hermes hermes hermes cron create "every 10m" --name "Modell-Wäch
   --script qwen4_watch.py --no-agent --deliver signal
 ```
 
+## A second model: Muse Glimmer 1.5
+Both models stay on disk, one is loaded. Clients never change: they keep calling `:8000` with any model name, and the gate of the
+[sleep controller](../sleep) sends the request to the active one and starts it on demand.
+
+```bash
+~/ninfer-all/download-muse.sh          # once
+~/ninfer-all/use-model muse            # Hermes: context 262,144, thinking "low"
+~/ninfer-all/use-model qwen4           # Hermes: context 262,144, thinking "high"
+~/ninfer-all/use-model                 # which one is active?
+```
+
+**Which one?** Measured on the same card with [`bench/suite`](bench/suite) (tables in [`bench/RESULTS.md`](bench/RESULTS.md)):
+
+- **Muse understands and writes better.** Everyday German, blind: 26 of 40 votes, and at temperature 0.3 a quarter of Qwen4's language errors. Jobs on websites 20 of 20
+  (Qwen4 16), agent jobs 15 of 15 (Qwen4 13).
+- **Qwen4 is faster at everything**: it reads a prompt 5 times and writes 2 to 4 times as fast. That matters for the hundreds of small requests helpers send, for book spines
+  and scanned letters (4 times as fast), and for the first answer after the model was unloaded (about 35 s sooner with a 40k prompt).
+- **Level:** strict grammar, mail, general knowledge, photos (with thinking), and finding facts in 60k, 120k and 200k tokens (16 of 16 each).
+- **Settings for Muse:** thinking `low` (`high` takes 5 times as long and got no better) and temperature 0.3 (the release's 1.0 lets English words into German).
+- For questions about photos leave thinking on with either model.
+
+So: Muse when the assistant's understanding and its German matter most and a few more seconds do not; Qwen4 for a snappy assistant or lots of photos and documents.
+
 ## Configuration
 - Hermes (`components/hermes-core`): provider `custom`, `base_url: http://host.docker.internal:8000/v1`,
   model `qwen4`, `model.context_length: 262144`, `agent.reasoning_effort: high`. Qwen4 accepts only
@@ -98,7 +125,7 @@ docker exec -u hermes hermes hermes cron create "every 10m" --name "Modell-Wäch
   detail (the document reader) cut pages into strips.
 - Small helper calls (memory rewrite/pick, Paperless AI) send `chat_template_kwargs: {"enable_thinking": false}`.
 - Updating ninfer-all: `docker pull ghcr.io/iamwavecut/ninfer-all:cuda13.4`, put the new digest into `image:`,
-  `docker compose up -d`, run `bench/bench.py new` and compare with `bench/RESULTS.md`.
+  `docker compose up -d`, run `bench/suite/suite.py new --parts speed,tools,agent` and compare with `bench/RESULTS.md`.
 - Updating the model: download the new file, re-run `extract_chat_template.py` (step 3); if it stops with
   "expected exactly one line", the template changed: read it and flip the `preserve_thinking` default by hand.
 

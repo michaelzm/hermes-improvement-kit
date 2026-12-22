@@ -62,7 +62,9 @@ HA access reads `HASS_TOKEN` from `~/homeassistant/secrets.env`.
 idle time · 45 s after a timer wake (queued messages) · 15 min after a WoL/power-button wake · 10 min after boot · 2 min
 before to 4 min after a scheduled event · an SSH terminal had input or output in the last 20 min (scp/sftp always) ·
 GDM runs · a Claude relay run · listed systemd units run · a `block` sleep inhibitor · CPU above the thresholds ·
-`sleepctl stay/off` · the agent's `wachplan wach_bleiben`.
+`sleepctl stay/off` · the agent's `wachplan wach_bleiben` · an **app hold**: any `~/sleep/holds/*.json` with
+`{"until": <unix ts>, "why": "..."}` in the future (capped at 12 h; local services such as `bookhawk` write one
+while they work and delete it when done).
 
 **Wakes for**: the poll interval · Hermes cron jobs (`~/.hermes/cron/jobs.json`, except interval jobs under 60 min) ·
 time and sun triggers of enabled HA automations (read through the HA API, so automations the agent creates count) · the

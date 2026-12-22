@@ -31,6 +31,7 @@
 - [claude-relay](https://github.com/michaelzm/hermes-improvement-kit/blob/main/components/claude-relay/README.md): Talk to Claude Code on the server from Signal: `/claudean` opens a session, messages go to Claude Code and its answers come back on Signal, `/claudestopp` aborts a step, `/claudeaus` ends it. The Hermes agent stays out.
 - [sleep](https://github.com/michaelzm/hermes-improvement-kit/blob/main/components/sleep/README.md): Suspends the box when nothing is going on, wakes it on a timer to read Signal and before anything scheduled, and loads the model only when something needs it.
 - [esp-wake](https://github.com/michaelzm/hermes-improvement-kit/blob/main/components/esp-wake/README.md): An ESP32 on the LAN listens for Signal messages to the assistant and wakes the sleeping box (Wake-on-LAN) within seconds, so `components/sleep` can poll rarely and still answer fast.
+- [bookhawk](https://github.com/michaelzm/hermes-improvement-kit/blob/main/components/bookhawk/README.md): Manage your books by chat: shelf photos are read by the local vision model and confirmed in library catalogues, the whole library fits in one HTML file. Own repository: https://github.com/michaelzm/bookhawk
 
 ## Optional
 

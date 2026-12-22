@@ -2,6 +2,7 @@
 
 > Talk to Claude Code on the server from Signal: `/claudean` opens a session, messages go to Claude Code and its
 > answers come back on Signal, `/claudestopp` aborts a step, `/claudeaus` ends it. The Hermes agent stays out.
+> And for the session that already runs in a terminal: `/c <text>` reaches it, `say.sh` answers. Close the laptop, go on by phone.
 
 ## Why
 The owner runs the box headless and wanted to extend or fix the setup from the phone ("you will be gone one
@@ -28,6 +29,8 @@ Trust design:
 | Repo path | Install to | Notes |
 |---|---|---|
 | `relay.py` | `~/claude-relay/relay.py` | listener, worker, idle watch, `GET :8099/status` (read-only) |
+| `listen.py` | `~/claude-relay/listen.py` | for a session in a terminal: prints each `/c` message, or ends with the first one (`--once`) |
+| `say.sh` | `~/claude-relay/say.sh` | `say.sh "text"`: that session writes to the owner |
 | `set-token.sh` | `~/claude-relay/set-token.sh` | asks for the token without echo, writes `secrets.env`, restarts the service |
 | `claude-relay.service` | `~/.config/systemd/user/claude-relay.service` | runs `relay.py` with both env files |
 | `relay.env.example` | `~/claude-relay/relay.env` | owner number, names, limits |
@@ -36,7 +39,7 @@ Trust design:
 
 ## Install
 1. ```bash
-   mkdir -p ~/claude-relay && cp components/claude-relay/{relay.py,set-token.sh} ~/claude-relay/
+   mkdir -p ~/claude-relay && cp components/claude-relay/{relay.py,listen.py,say.sh,set-token.sh} ~/claude-relay/
    cp components/claude-relay/relay.env.example ~/claude-relay/relay.env        # fill in the placeholders
    cp components/claude-relay/claude-relay.service ~/.config/systemd/user/
    systemctl --user daemon-reload && systemctl --user enable --now claude-relay.service
@@ -58,10 +61,17 @@ Trust design:
   Claude works get a ⏳ reaction; answers are split into 1,800-character Signal messages; photos/files are saved
   to `~/claude-relay/inbox` and passed to Claude as paths.
 
+## A session you already have open
+1. Put the running Claude Code session into the background with `/bg`: it goes on after the SSH connection is gone (`claude agents` shows it).
+2. Tell it: *"Talk to me over Signal: `~/claude-relay/say.sh` sends, `python3 -u ~/claude-relay/listen.py --once` as a background command waits
+   for my next message; start it again after each one."*
+3. Write `/c <text>` or quote one of its "🤖 Claude" messages. 👀 means that the session has it. Without a listening session the message is kept
+   and read by the next one. The Hermes agent ignores these messages and answers everything else as usual.
+
 ## Verify
 ```bash
 systemctl --user status claude-relay.service --no-pager | head -3     # active (running)
-curl -s localhost:8099/status                                         # {"active": false, "busy": false}
+curl -s localhost:8099/status                                         # {"active": false, "busy": false, "terminal": false}
 ```
 On Signal: `/claudean` → "🛠️ Claude-Sitzung an…"; a question → a typing indicator, then Claude's answer;
 `/claudeaus` → "👋 Claude-Sitzung beendet…". During the session the Hermes agent must not reply.

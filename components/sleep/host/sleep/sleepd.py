@@ -1037,12 +1037,16 @@ def go_to_sleep(now: float, wake_at: float, why: str):
             STATUS.notes.append(f"{fmt(time.time())} suspend failed: {out[:120]}")
             SLEEP_BACKOFF["until"] = time.time() + 600
             return
-        t_end = time.time() + 120
-        while time.time() < t_end:
+        # monotonic deadline: the wall clock jumps by the whole sleep on resume and would end the loop before the
+        # check below ever sees the gain (that bug skipped after_wake for every sleep > 2 min on 2026-12-21/22)
+        t_end = time.monotonic() + 120
+        while True:
             gain = suspend_offset() - before
             if gain > 2:
                 resumed = True
                 after_wake(t_sleep, wake_at, gain)
+                break
+            if time.monotonic() >= t_end:
                 break
             time.sleep(0.5)
         if not resumed:

@@ -85,6 +85,11 @@ publish ninfer on `127.0.0.1:8000:8000` + `172.17.0.1:8000:8000` again and `dock
 `sudo rm /etc/sudoers.d/hermes-sleep /usr/local/sbin/hermes-sleep`.
 
 ## Gotchas
+- **Resume detection must use monotonic deadlines.** The wall clock jumps forward by the whole sleep on resume; a
+  `while time.time() < deadline` wait loop ends before it ever checks the suspend offset, so the after-wake steps
+  (Signal kick, HA automation reload) silently don't run. Symptom: HA time triggers (heating!) fire hours late.
+- **Cloud integrations flap after every wake** (e.g. Roborock goes `unavailable` for ~30 s). Don't feed raw entities
+  into the agent's event watch; watch trigger-based template sensors with `not_from`/`not_to: [unavailable, unknown]`.
 - **Home Assistant time triggers fire late after a suspend**: HA arms them with `loop.call_at` on the monotonic clock,
   which stands still while suspended. `sleepd` calls `automation.reload` after every wake, which re-arms them.
 - **signal-cli keeps a dead websocket** after a suspend until its next keepalive. `kick-signal` kills it (`ss -K` in the

@@ -49,6 +49,7 @@ and nothing is exposed to the LAN unless a README says so.
 | 8099 | Claude relay status (read-only) | claude-relay | 127.0.0.1, 172.17.0.1 |
 | 8100 | BookHawk web UI (read-only) | bookhawk | LAN (no login: home network only) |
 | 8101 | BookHawk API (sessions, photos, search) | bookhawk | 127.0.0.1, 172.17.0.1 |
+| 8102 | Web evidence (search and page reader for Hermes) | web-evidence | 127.0.0.1, 172.17.0.1 |
 | 8123 | Home Assistant (host network) | home-assistant | LAN |
 | 8888 | SearXNG (Hermes web search) | host | 127.0.0.1, 172.17.0.1 |
 | 8893 | Hindsight API | memory-hindsight | 127.0.0.1, 172.17.0.1 |
@@ -71,6 +72,8 @@ boundary. Every action with real-world consequences is gated **outside** the Her
 - **Home Assistant**: entity allowlist/denylist; the plug that powers the server itself is denylisted.
 - **Memory**: Hindsight runs local-only; the plugin's cloud endpoints are blackholed in the Hermes
   container (`extra_hosts`).
+- **Web pages are hostile input**: the page reader (`web-evidence`) contacts public addresses only, runs no scripts and has no
+  access to Hermes' data. Search words go to the engines SearXNG asks and to Exa and Parallel; the question itself stays local.
 - **No bot-check bypass**: the owner solves CAPTCHAs and logs in through the browser viewer.
 
 ## Data that matters (back it up)

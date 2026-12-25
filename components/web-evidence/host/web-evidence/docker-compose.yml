@@ -1,0 +1,22 @@
+# web-evidence: the sections of the web that answer a question (local ranking, no account). See README.md
+services:
+  web-evidence:
+    build: .
+    image: web-evidence:2
+    container_name: web-evidence
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1500m
+    cpus: 6
+    environment:
+      SEARXNG_URL: http://172.17.0.1:8888
+      SOURCES: searxng,exa,parallel        # also possible: keenable; only searxng = no other service gets the search words
+      THREADS: "6"
+      MALLOC_ARENA_MAX: "2"
+      TZ: Europe/Berlin
+    volumes: ["./model:/model:ro"]
+    ports: ["127.0.0.1:8102:8102", "172.17.0.1:8102:8102"]
+    logging: {options: {max-size: "5m", max-file: "2"}}

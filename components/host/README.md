@@ -12,8 +12,8 @@
   running while nobody is logged in.
 - **Container DNS**: Docker copies the host's `/etc/resolv.conf`. A dangling symlink (systemd-resolved disabled,
   e.g. after retiring Pi-hole) leaves compose networks without DNS.
-- **SearXNG** gives Hermes web search without an API key or a cloud search account; queries stay on the box
-  (the search engines see the box's IP).
+- **SearXNG** gives Hermes web search without an API key or an account: your own instance asks the public search engines
+  (they see the search words and the box's IP). It returns previews only; `web-evidence` turns them into answers.
 
 ## Depends on
 - Ubuntu 24.04 (tested), Docker Engine + compose plugin, NVIDIA driver with CUDA 13 support (580 series tested) and
@@ -60,8 +60,8 @@ in `~/.hermes/.env` (not a secret).
 - Port pattern used by every service in this kit: `127.0.0.1:<port>` for the host and `172.17.0.1:<port>` (the
   docker0 gateway) for containers, which reach it as `host.docker.internal:<port>` (`extra_hosts:
   host.docker.internal:host-gateway`). Nothing is published to the LAN unless a component says so.
-- Hermes' page extraction (`web.extract_backend`) has no local option; the reference setup uses `exa` (keyless
-  cloud): page URLs leave the box, search queries do not.
+- Hermes' page extraction (`web.extract_backend`) has no local option of its own; `web-evidence` adds one. Without it, `exa`
+  (keyless cloud) works: page addresses then leave the box.
 - Suspend: `sudo rtcwake -m no -s <seconds> && sudo systemctl suspend` (wake by RTC works; containers and the
   locked n-gram table survive).
 - Dual boot with Windows: Windows keeps the hardware clock in local time, Linux in UTC. After a Windows boot the
@@ -95,6 +95,8 @@ systemctl --failed                          # nothing important
 - **Interface and sensor names change** after kernel/hardware updates: `fancontrol` (needs `sudo pwmconfig`) and a
   `wol@<nic>` unit pointing at the old NIC name failed silently. Check `systemctl --failed` after upgrades.
 - **Wake-on-LAN may not work** on some boards; a smart plug plus BIOS "power on after AC loss" is a simple fallback.
+- **Home routers drop DNS lookups under load**: with 20 new names at once, 10-17 % got no answer here, and each cost 4-5 s. Put a
+  public resolver first in `/etc/resolv.conf`, or look names up over HTTPS (`web-evidence` does).
 - **SearXNG returns 403 for `format=json`** unless `json` is listed in `search.formats`. The container chowns
   `config/` to its own user (uid 977); edit `settings.yml` with sudo or via `docker exec`.
 - **Long sudo one-liners pasted into a terminal wrap and break**: give the owner short scripts to run.

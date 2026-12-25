@@ -37,8 +37,14 @@ memory:
   provider: hindsight                       # components/memory-hindsight
   user_char_limit: 3000                     # USER.md profile may hold more lasting preferences (default 1375)
 
+web:                                        # components/web-evidence; without it: search_backend searxng, extract_backend exa
+  search_backend: web_evidence
+  extract_backend: web_evidence
+  cache_enabled: false                      # results depend on the question, this cache only knows the address
+
 plugins:
   enabled:                                  # own plugins live in the components; catalog ones are installed with `hermes plugins install`
+    - web_evidence                          # components/web-evidence
     - archiv                                # components/archive-paperless (/archivan ... /archivaus)
     - paperless                             # components/archive-paperless (read-only archive tools, toolset "archiv")
     - freigabe                              # components/approvals-freigabe

@@ -1,0 +1,5 @@
+name: web_evidence
+kind: standalone
+version: 0.3.0
+description: Web search with evidence - the sections that answer the question, ranked locally (service web-evidence); search_backend and extract_backend = web_evidence, web.cache_enabled = false
+author: local

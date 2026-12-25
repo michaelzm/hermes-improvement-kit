@@ -3,8 +3,9 @@
 **Tested, measured improvements for [Hermes Agent](https://github.com/NousResearch/hermes-agent) (Nous Research)
 running 100 % locally:** a local LLM (Qwen4-35B-A3B) on a single RTX 3090 with 262k context, long-term memory
 that actually recalls the right thing, Signal as the chat app, voice in and out, a document archive, smart-home
-control, human approval for risky actions, and a box that sleeps when idle and wakes in seconds when you text it.
-No cloud APIs. No data leaves the machine.
+control, human approval for risky actions, web search that hands the model the right sections instead of links, and a box that
+sleeps when idle and wakes in seconds when you text it. No cloud model, no accounts with AI services: your chats, documents and
+memories stay on the machine. Only what you look up goes out: the search words, never the whole question.
 
 Every improvement is a small, documented, reversible component with an install guide, a verify step and a
 rollback. The repo is **written for AI coding agents first**: hand it to Claude Code, Codex, OpenCode or Hermes
@@ -53,6 +54,7 @@ Measured in December 2026 on the [reference machine](docs/reference-machine.md) 
 | Area | Change | Result |
 |---|---|---|
 | **Inference speed** | vLLM-based server → [ninfer-all](components/inference-ninfer), Qwen4-35B-A3B UD-IQ4_XS | context 131k → **262k**, MTP speculative decoding *and* vision together, German prose 142–170 → **208–231 tok/s**, tool calls 203 → **448 tok/s** |
+| **Web search** | links with previews → [web-evidence](components/web-evidence): three indexes at once, sections ranked on the CPU against the whole question | same local model, 49 unseen questions (news, products, facts): **29 → 45 right**, "not found" 15 → 0; median 1.9 s per search, ~1,250 prompt tokens |
 | **Second model** | [Muse Glimmer 1.5](components/inference-ninfer/bench/RESULTS.md) (dense 30B) next to Qwen4, switched with one command; a [fixed benchmark](components/inference-ninfer/bench/suite) of real assistant jobs for every later model | Muse: better German (26 of 40 blind votes), websites 20/20 vs 16/20; Qwen4: 2–5 times as fast; both find **16 of 16 facts at 200k tokens** |
 | **Long chats** | chat template with `preserve_thinking` off | old reasoning no longer re-sent: a 52k prompt lost ~14k tokens; the "runaway repetition loop" cut-offs stopped |
 | **Memory recall** | [Hindsight](components/memory-hindsight)'s CPU reranker → Qwen4 query rewrite + one search (top 50) + Qwen4 pick (≤ 20) | **6–9 s → 0.7–1.3 s**, no more timeouts; ~100 injected memories → ≤ 20 relevant ones; the memory with the answer ranked first for 36 of 48 test questions, in the top 5 for 42 |
@@ -73,6 +75,7 @@ Measured in December 2026 on the [reference machine](docs/reference-machine.md) 
 | [`signal`](components/signal) | **Hermes on Signal**: signal-cli daemon + voice proxy (iOS voice notes, localized notices) | a phone number |
 | [`hermes-core`](components/hermes-core) | Hermes in Docker with the config that matters for a local model: working reasoning, quiet chat, local STT/TTS, daily session reset, behaviour-rules template | inference, signal |
 | [`memory-hindsight`](components/memory-hindsight) | **Long-term memory for Hermes** with Hindsight, local-only, LLM query rewrite + LLM pick instead of a slow reranker | inference, embeddings |
+| [`web-evidence`](components/web-evidence) | **Fresh web knowledge for a small local model**: several search indexes at once, sections ranked by a local cross-encoder, the model gets ~3,000 characters that answer the question; warns when nothing fits | host, hermes-core |
 | [`tts`](components/tts) | Local text-to-speech (KittenTTS 2) behind `/v1/audio/speech` | hermes-core |
 | [`approvals-freigabe`](components/approvals-freigabe) | **Human-in-the-loop approvals**: the owner reacts 👍/👎 on a Signal card; enforced outside the agent | signal |
 | [`mail`](components/mail) | Agent mailbox: read, search, draft; sending only after approval | approvals |
@@ -97,6 +100,7 @@ flowchart LR
         hermes --> gate[Model gate :8000<br/>sleep controller] --> llm[Qwen4-35B-A3B<br/>ninfer-all · GPU]
         hermes --> mem[Hindsight memory] --> emb[Embeddings · CPU]
         hermes --> tts[TTS · CPU]
+        hermes --> web[Web evidence · CPU<br/>SearXNG + free indexes → ranked sections]
         hermes --> paperless[Paperless-ngx]
         hermes --> ha[Home Assistant]
         hermes --> browser[Chromium · CDP]
@@ -127,7 +131,7 @@ then install the matching components in order, run each Verify section and show 
 4. Follow the component's *Install* section, then its *Verify* section. *Rollback* is always one section below.
 
 Fresh machine install order: `host` → `inference-ninfer` → `embeddings` → `signal` → `hermes-core` →
-`memory-hindsight` → `tts` → `approvals-freigabe` → `mail`, `browser` → `archive-paperless` → `home-assistant`
+`memory-hindsight` → `web-evidence` → `tts` → `approvals-freigabe` → `mail`, `browser` → `archive-paperless` → `home-assistant`
 → `backup` → `claude-relay` → `sleep` → `esp-wake` → `bookhawk`.
 
 ## FAQ
@@ -146,6 +150,11 @@ vision, context length) and how to adapt to other GPUs.
 Use the Hindsight memory provider, local-only, and replace its CPU reranker with an LLM rewrite + pick step
 ([memory-hindsight](components/memory-hindsight)). Recall drops from 6–9 s to about 1 s and the agent gets ≤ 20
 relevant memories instead of ~100 loosely related ones.
+
+**How do I give a small local model good, fresh web search?**
+Don't hand it links, hand it the answer's paragraph. [web-evidence](components/web-evidence) asks several indexes at once, cuts
+excerpts and pages into sections, ranks them on the CPU against the whole question and passes on about 3,000 characters with
+date and source. It is the open, self-hosted counterpart to grounding APIs such as Microsoft Web IQ.
 
 **Why does my Hermes chat get slow or loop in long conversations?**
 With Qwen-style templates, old reasoning blocks are re-sent every turn. Turning `preserve_thinking` off in the
@@ -211,5 +220,5 @@ Home Assistant and the other tools are installed from their own sources under th
 If this saved you time, a ⭐ helps other Hermes users find it.
 
 <sub>Keywords: Hermes Agent, NousResearch hermes-agent, self-hosted AI assistant, local LLM agent, Qwen4,
-RTX 3090, llama.cpp / GGUF, long-term memory, Hindsight, Signal bot, signal-cli, Home Assistant AI agent,
+RTX 3090, llama.cpp / GGUF, web search for local LLMs, web grounding, reranking, SearXNG, Web IQ alternative, long-term memory, Hindsight, Signal bot, signal-cli, Home Assistant AI agent,
 Paperless-ngx AI, human-in-the-loop approvals, Wake-on-LAN, ESP32, AI server power saving, AGENTS.md.</sub>

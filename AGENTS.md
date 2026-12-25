@@ -26,6 +26,7 @@ Read this file, then only the component READMEs you need. Each component README 
 | `components/signal` | signal-cli daemon + voice proxy (iOS-playable voice notes, German notices) | a phone number for the bot |
 | `components/hermes-core` | Hermes compose + the config changes that matter (reasoning, quiet chat, local STT/TTS, session reset), behaviour rules template | inference, signal |
 | `components/memory-hindsight` | Long-term memory with Hindsight, local-only; Qwen4 query rewrite + Qwen4 pick instead of the slow CPU reranker (0.7–1.3 s instead of 6–9 s) | inference, embeddings, hermes-core |
+| `components/web-evidence` | Web search that returns the sections answering the question (SearXNG + Exa + Parallel, local cross-encoder ranking on the CPU, reads pages when needed, warns when nothing fits); page reader; note on where facts come from | host, hermes-core |
 | `components/tts` | Local German TTS (KittenTTS 2) behind an OpenAI-compatible API | hermes-core |
 | `components/approvals-freigabe` | Host-side approvals: owner reacts 👍/👎 on a Signal card; the agent can never approve itself | signal |
 | `components/mail` | Agent mailbox: read, search, attachments, drafts; sending only after approval; email-drafting skill | approvals-freigabe |
@@ -41,7 +42,7 @@ Read this file, then only the component READMEs you need. Each component README 
 ## Install order (fresh machine)
 
 1. `host` → 2. `inference-ninfer` → 3. `embeddings` → 4. `signal` → 5. `hermes-core` →
-6. `memory-hindsight` → 7. `tts` → 8. `approvals-freigabe` → 9. `mail`, `browser` →
+6. `memory-hindsight` → 7. `web-evidence`, `tts` → 8. `approvals-freigabe` → 9. `mail`, `browser` →
 10. `archive-paperless` → 11. `home-assistant` → 12. `backup` → 13. `claude-relay` (optional) →
 14. `sleep` (optional, last: it moves the model behind its gate; needs `sudo` once) → 15. `esp-wake` (optional) →
 16. `bookhawk` (optional).

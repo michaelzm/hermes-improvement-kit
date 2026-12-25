@@ -95,8 +95,9 @@ systemctl --failed                          # nothing important
 - **Interface and sensor names change** after kernel/hardware updates: `fancontrol` (needs `sudo pwmconfig`) and a
   `wol@<nic>` unit pointing at the old NIC name failed silently. Check `systemctl --failed` after upgrades.
 - **Wake-on-LAN may not work** on some boards; a smart plug plus BIOS "power on after AC loss" is a simple fallback.
-- **Home routers drop DNS lookups under load**: with 20 new names at once, 10-17 % got no answer here, and each cost 4-5 s. Put a
-  public resolver first in `/etc/resolv.conf`, or look names up over HTTPS (`web-evidence` does).
+- **Home routers drop DNS lookups under load**: with 20 new names at once, 58 of 120 lookups took more than 4 s here, because the
+  resolver waits 5 s before it asks again. `options timeout:1 attempts:3` in `/etc/resolv.conf` (owner, sudo): 0 of 120, slowest 3 s,
+  and local names keep working. Try it without root: `RES_OPTIONS="timeout:1 attempts:3" <command>`.
 - **SearXNG returns 403 for `format=json`** unless `json` is listed in `search.formats`. The container chowns
   `config/` to its own user (uid 977); edit `settings.yml` with sudo or via `docker exec`.
 - **Long sudo one-liners pasted into a terminal wrap and break**: give the owner short scripts to run.

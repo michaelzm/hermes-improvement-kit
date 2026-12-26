@@ -35,6 +35,12 @@ What did *not* help, so you can skip it: a second, larger reranker on the best 5
 no gain, 2-7 times as slow), rewarding novelty (MMR), a fourth index (Keenable), a second query in the same call, a faster
 HTML parser (parsing takes 0.02-0.07 s a page).
 
+**Firecrawl as the page reader?** Tested self-hosted (December 2026, 5 containers), same questions, same ranking, only the reader
+swapped: the answer reached the evidence for 39 of 43 questions instead of 40, and for 33 instead of 34 when the indexes' excerpts were
+left out. A page took 1-2 s instead of 0.1 s, the stack 3-4 GB RAM. On 60 pages both can read, both kept the answer 60 times. Its real extra is a
+browser for the roughly 2 % of result pages that are empty without scripts; `web_extract` asks Exa for those. The test was still worth it: it showed
+that this reader cut PDFs at 4 MB and lost much of the text on shop and table pages. Both are fixed.
+
 What was slow in reality: **DNS**. A home router silently dropped 10-17 % of the lookups when 20 new names came at once, and
 every lost one cost 4-5 seconds. With DNS-over-HTTPS on one open connection the 90th percentile for loading a page fell
 from 10 s to 1.5 s.
@@ -48,7 +54,7 @@ from 10 s to 1.5 s.
 |---|---|---|
 | `host/web-evidence/` | `~/web-evidence/` | the service: `app.py` (steps, endpoints), `sources.py`, `net.py` (safe loading, DNS), `pages.py` (page → sections), `rank.py` |
 | `hermes/plugins/web_evidence/` | `~/.hermes/plugins/web_evidence/` | search and extract provider, note on where facts come from |
-| `tests/` | — | `guard.py` (31 attempts to reach private addresses), `calibrate.py` (live check), `plugin_test.py` |
+| `tests/` | — | `guard.py` (31 attempts to reach private addresses), `calibrate.py` (live check), `plugin_test.py`, `pages_test.py` |
 
 ## Install
 ```bash
@@ -83,7 +89,8 @@ PREVIEW ONLY were not read."*
 ```bash
 python3 tests/calibrate.py                # answers missing: 0-1 of 15, invented things taken for real: 0-2 of 10
 python3 tests/plugin_test.py ~/.hermes/plugins/web_evidence/__init__.py      # PROBLEMS: 0
-docker run --rm -v "$PWD/tests:/t:ro" web-evidence:2 python -W ignore /t/guard.py /app                      # PROBLEMS: 0
+docker run --rm -v "$PWD/tests:/t:ro" web-evidence:3 python -W ignore /t/pages_test.py /app                 # PROBLEMS: 0
+docker run --rm -v "$PWD/tests:/t:ro" web-evidence:3 python -W ignore /t/guard.py /app                      # PROBLEMS: 0
 docker logs --tail 5 web-evidence         # sections, best score, seconds; never the words
 ```
 Then ask the agent something from this week's news.

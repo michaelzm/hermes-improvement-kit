@@ -7,7 +7,7 @@ import ipaddress, socket, time, urllib.parse
 import httpcore, httpx
 
 UA = "Mozilla/5.0 (compatible; personal-assistant/1.0)"
-MAX_BYTES = 4_000_000
+MAX_BYTES, MAX_PDF = 4_000_000, 30_000_000                               # half a web page is still useful, half a PDF cannot be opened
 DOH = "https://1.1.1.1/dns-query"
 _doh = httpx.Client(timeout=1.5, trust_env=False, headers={"Accept": "application/dns-json"}, limits=httpx.Limits(max_connections=16, max_keepalive_connections=16, keepalive_expiry=60))
 _names: dict[str, tuple[float, list[str]]] = {}
@@ -58,9 +58,9 @@ def fetch(url: str, wait: float = 5.0) -> tuple[str, bytes, str]:
         with _web.stream("GET", url, timeout=httpx.Timeout(left, connect=min(2.5, left))) as r:
             if r.is_redirect: url = urllib.parse.urljoin(url, r.headers.get("location", "")); continue
             if r.status_code != 200: raise ValueError(f"HTTP {r.status_code} from origin")
-            b = bytearray()
+            b = bytearray(); most = MAX_PDF if "pdf" in r.headers.get("content-type", "") else MAX_BYTES
             for x in r.iter_bytes():                                     # as it arrives: with a fixed block size a page that drips would never reach the time limit
                 b += x
-                if len(b) > MAX_BYTES or time.time() > end: break
+                if len(b) > most or time.time() > end: break
             _web.cookies.clear(); return r.headers.get("content-type", ""), bytes(b), url
     raise ValueError("too many redirects")

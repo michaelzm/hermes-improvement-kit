@@ -16,6 +16,7 @@ from plugins.web.searxng.provider import SearXNGWebSearchProvider
 
 logger = logging.getLogger("hermes_plugins.web_evidence")
 ENOUGH = 3
+SHORT = 600       # characters
 SERVICE = os.environ.get("WEB_EVIDENCE_URL", "http://host.docker.internal:8102")
 _asked: dict[str, str] = {}         # session -> what the person asked in this turn
 _for_query: dict[str, str] = {}     # search words -> that question (the search itself is not told which session it belongs to)
@@ -86,7 +87,8 @@ class WebEvidence(BaseWebSearchProvider):
         except Exception as e:  # noqa: BLE001
             logger.warning("web-evidence: %s, asking Exa", e)
             pages = {}
-        rest = [u for u in urls if "text" not in pages.get(u, {})]
+        got = {u: len(pages.get(u, {}).get("text") or "") for u in urls}
+        rest = [u for u in urls if got[u] < SHORT]                       # nothing, or so little that the page probably needs scripts
         second = {}
         if rest:
             try:
@@ -98,7 +100,7 @@ class WebEvidence(BaseWebSearchProvider):
         out = []
         for u in urls:
             p, s = pages.get(u, {}), second.get(u) or {}
-            if "text" in p:
+            if got[u] and got[u] >= len(s.get("content") or ""):
                 text = p["text"]
                 if p.get("whole"):
                     text += (f"\n\n[Excerpt: the sections that fit the question, {len(p['text'])} of {p['whole']} characters. Other headings on this page: " + "; ".join(p.get("outline") or ["none"])[:900]

@@ -28,9 +28,11 @@ def go(sid):
 w._turn_note(platform="signal",user_message="Gibt es das?",session_id="s2"); N=[go("s2") for _ in range(4)]; ok("nothing fits: again, again, then stop",[x==w.STOP for x in N]==[False,False,True,True])
 w._turn_note(platform="signal",user_message="Gibt es das?",session_id="s2"); ok("new message: counting starts again",go("s2")==w.AGAIN)
 ANSWER["/search"]={"results":[],"more":[],"evidence":"none","stats":{}}; r=P.search("z",5); ok("nothing found: previews",r["data"]["web"][0]["description"]=="PREVIEW ONLY: prev")
-w._before_tool("web_extract",{"urls":["https://l.example/a"]},"s1"); ANSWER["/read"]={"results":[{"url":"https://l.example/a","title":"L","text":"part","whole":90000,"outline":["A","B"]}]}
+w._before_tool("web_extract",{"urls":["https://l.example/a"]},"s1"); ANSWER["/read"]={"results":[{"url":"https://l.example/a","title":"L","text":"part "*200,"whole":90000,"outline":["A","B"]}]}
 r=P.extract(["https://l.example/a"]); ok("page: question handed over",got[-1][1]["question"]=="Was kostet das?" and not got[-1][1]["full"]); ok("excerpt says how to get the rest","#full" in r[0]["content"] and "A; B" in r[0]["content"])
 r=P.extract(["https://l.example/a#full"]); ok("#full: whole page, clean address",got[-1][1]["full"] and got[-1][1]["urls"]==["https://l.example/a"])
+ANSWER["/read"]={"results":[{"url":"u","title":"S","text":"tiny"}]}; r=P.extract(["https://l.example/s"]); ok("very little text: the longer version wins",r[0]["content"]=="from exa")
+ANSWER["/read"]={"results":[{"url":"u","title":"S","text":"a bit more than Exa"}]}; r=P.extract(["https://l.example/s"]); ok("very little text, Exa has less: ours stays",r[0]["content"]=="a bit more than Exa")
 ANSWER["/read"]={"results":[{"url":"u","error":"HTTP 403"}]}; r=P.extract(["https://l.example/b"]); ok("unreadable page: Exa",r[0]["content"]=="from exa")
 srv.shutdown(); srv.server_close(); r=P.search("q",5); ok("service down: previews",r["data"]["web"][0]["description"]=="PREVIEW ONLY: prev"); r=P.extract(["https://l.example/c"]); ok("service down: page through Exa",r[0]["content"]=="from exa")
 print("PROBLEMS:",bad)
